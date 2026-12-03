@@ -35,7 +35,7 @@ Copy the new code to the server (git pull or rsync), then `scripts/demo-deploy.s
 
 ## Site password
 
-`SITE_PASSWORD` puts HTTP Basic auth in front of the whole app (`apps/web/src/middleware.ts`). Only `/api/health` and the icons stay open. Keep it set on any public deployment: the demo logins are public in the repo and agents spend real API credit.
+`SITE_PASSWORD` puts a password in front of the whole app (`apps/web/src/middleware.ts`): visitors get a password page (`/site-access`) that sets a signed, httpOnly cookie for 30 days (changing the password signs everyone out). HTTP Basic auth with `SITE_USERNAME` (default `demo`) still works for scripts and `curl -u`. It used to be Basic auth only, which Copilot in Edge on a managed work PC never prompted for. Only `/api/health` and the icons stay open. Keep it set on any public deployment: the demo logins are public in the repo and agents spend real API credit.
 
 ## Approval emails
 

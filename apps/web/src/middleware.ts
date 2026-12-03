@@ -50,6 +50,17 @@ function safeNext(value: string | null | undefined): string {
   return value
 }
 
+/**
+ * An absolute URL on the address the visitor used. Behind the proxy, request.url can be
+ * http://<container>; the proxy's x-forwarded-* headers have the public host and scheme.
+ * (Next.js middleware rejects relative Location headers.)
+ */
+function publicUrl(request: NextRequest, path: string): string {
+  const proto = (request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.replace(':', '')).split(',')[0].trim()
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? request.nextUrl.host).split(',')[0].trim()
+  return `${proto}://${host}${path}`
+}
+
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function accessPage(next: string, wrong: boolean): NextResponse {
@@ -102,8 +113,7 @@ export async function middleware(request: NextRequest) {
         await new Promise((r) => setTimeout(r, 750)) // slows down guessing
         return accessPage(next, true)
       }
-      // Relative redirects: behind the proxy the app's own idea of its URL can be http://<container>.
-      const res = new NextResponse(null, { status: 303, headers: { location: next } })
+      const res = NextResponse.redirect(publicUrl(request, next), 303)
       const https = (request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol).startsWith('https')
       res.cookies.set(COOKIE, token, { httpOnly: true, secure: https, sameSite: 'lax', path: '/', maxAge: COOKIE_MAX_AGE })
       return res
@@ -120,7 +130,7 @@ export async function middleware(request: NextRequest) {
   // Basic-auth challenge, so no browser pops up its own dialog.
   const wantsPage = request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html')
   if (wantsPage) {
-    return new NextResponse(null, { status: 303, headers: { location: `${ACCESS_PATH}?next=${encodeURIComponent(pathname + search)}` } })
+    return NextResponse.redirect(publicUrl(request, `${ACCESS_PATH}?next=${encodeURIComponent(pathname + search)}`), 303)
   }
   return NextResponse.json({ error: 'Site password required' }, { status: 401 })
 }

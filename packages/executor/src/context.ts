@@ -125,7 +125,12 @@ async function loadKnowledgeContext(
   if (limit === 0) return []
 
   if (query && isEmbeddingConfigured()) {
-    const results = await searchKnowledge({ tenantId, query, agentId, topK: limit })
+    // A failing embeddings provider (expired key, outage) falls back to the attached documents
+    // below instead of failing the run: on 3 Dec an expired OpenAI key stopped every agent.
+    const results = await searchKnowledge({ tenantId, query, agentId, topK: limit }).catch((err: unknown) => {
+      console.warn(`[knowledge] semantic search failed, using attached documents: ${err instanceof Error ? err.message : String(err)}`)
+      return []
+    })
     if (results.length) {
       const docs = await prisma.knowledgeDocument.findMany({
         where: { tenantId, id: { in: Array.from(new Set(results.map((r) => r.documentId))) } },

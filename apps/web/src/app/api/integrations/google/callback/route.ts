@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@ai-workforce/auth'
 import { prisma } from '@ai-workforce/db'
 import { hasPermission, safeErrorMessage } from '@ai-workforce/domain'
-import { GOOGLE_SERVICES, exchangeGoogleCode, grantedServices, verifyOAuthState } from '@ai-workforce/integrations'
+import { GOOGLE_SERVICES, exchangeGoogleCode, grantedServices, parseGoogleServices, verifyOAuthState } from '@ai-workforce/integrations'
 import { storeOAuthConnection } from '@ai-workforce/tools'
 import { UserRole } from '@prisma/client'
 import { GOOGLE_NONCE_COOKIE, backToIntegrations, googleRedirectUri } from '../shared'
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     return done('error', { reason: 'no_refresh_token' })
   }
 
-  const { granted, missing } = grantedServices(credentials.scope, payload.services)
+  const { granted, missing } = grantedServices(credentials.scope, parseGoogleServices(payload.services.join(',')))
   if (!granted.length) return done('error', { reason: 'scopes_not_granted' })
 
   for (const service of granted) {

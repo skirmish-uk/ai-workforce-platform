@@ -42,3 +42,15 @@ test('a sandbox IMAP mailbox shows the same fictional inbox as sandbox Gmail, an
   assert.match(String((sandboxExecute('email__move_email', { id: 'INBOX:1', folder: 'archive' }) as { result: string }).result), /would have been moved/)
   assert.ok((sandboxExecute('email__list_folders', {}) as { folders: unknown[] }).folders.length > 0)
 })
+
+test('Outlook tools show the same sample inbox and calendar as the IMAP mailbox and Google Calendar', () => {
+  const inbox = sandboxExecute('outlook__list_emails', { maxResults: 10 })
+  assert.deepEqual(inbox, sandboxExecute('email__list_emails', { maxResults: 10 }))
+  assert.ok(Array.isArray(inbox.messages) && (inbox.messages as unknown[]).length > 0)
+  assert.deepEqual(sandboxExecute('outlook__list_folders', {}), sandboxExecute('email__list_folders', {}))
+  const free = sandboxExecute('outlook-calendar__find_free_time', { timeMin: '2026-12-10T09:00:00+11:00', timeMax: '2026-12-10T17:00:00+11:00', durationMinutes: 30 })
+  assert.deepEqual(free, sandboxExecute('google-calendar__find_free_time', { timeMin: '2026-12-10T09:00:00+11:00', timeMax: '2026-12-10T17:00:00+11:00', durationMinutes: 30 }))
+  const sent = sandboxExecute('outlook__send_email', { to: ['a@b.com'], subject: 'Hi', body: 'x' })
+  assert.equal(sent.sandbox, true)
+  assert.equal(sent.result, 'The email would have been sent.')
+})

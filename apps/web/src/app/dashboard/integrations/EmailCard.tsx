@@ -248,7 +248,7 @@ export function EmailCard({ onChanged }: { onChanged: () => void }) {
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 text-sm space-y-2">
           {status.agents.onGmail.length > 0 ? (
             <p className="text-neutral-700 dark:text-neutral-300">
-              {status.agents.onGmail.map((a) => a.name).join(', ')} {status.agents.onGmail.length === 1 ? 'is' : 'are'} set up for Gmail.{' '}
+              {status.agents.onGmail.map((a) => a.name).join(', ')} {status.agents.onGmail.length === 1 ? 'is' : 'are'} set up for Gmail or Microsoft 365.{' '}
               <button className="text-primary-600 hover:underline font-medium" disabled={busy} onClick={() => switchAgents('email', false)}>Use this mailbox for them</button>
             </p>
           ) : (

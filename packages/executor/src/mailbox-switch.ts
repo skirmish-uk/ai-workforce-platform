@@ -3,9 +3,10 @@ import type { Prisma } from '@prisma/client'
 import { toolRegistry } from '@ai-workforce/tools'
 
 /**
- * Points a tenant's agents at the mailbox they use: Gmail (`gmail__*` tools) or any other
- * mailbox over IMAP/SMTP (`email__*`, packages/integrations/src/email.ts). The two have the same
- * actions and inputs, so this renames the tool names everywhere an agent refers to them: its
+ * Points a tenant's agents at the mailbox they use: Gmail (`gmail__*` tools), any other
+ * mailbox over IMAP/SMTP (`email__*`, packages/integrations/src/email.ts) or Microsoft 365
+ * (`outlook__*`, packages/integrations/src/outlook.ts, which also moves `google-calendar__*` to
+ * `outlook-calendar__*` and back). They have the same actions and inputs, so this renames the tool names everywhere an agent refers to them: its
  * instructions, contract (allowed tools, done checks), playbooks (instructions, required tools,
  * test cases), permissions and approval policies. Each changed agent moves to a new version, so
  * an agent at `limited` or `expanded` asks for approval again until its tests pass on the new
@@ -16,7 +17,7 @@ import { toolRegistry } from '@ai-workforce/tools'
  * tenants.
  */
 
-export type MailboxKind = 'gmail' | 'email'
+export type MailboxKind = 'gmail' | 'email' | 'outlook'
 
 export interface MailboxSwitchAgent {
   agentId: string
@@ -34,27 +35,45 @@ export interface MailboxSwitchResult {
   unchanged: number
 }
 
-const PREFIX: Record<MailboxKind, string> = { gmail: 'gmail__', email: 'email__' }
-const INTEGRATION: Record<MailboxKind, string> = { gmail: 'Gmail', email: 'Email' }
+const PREFIX: Record<MailboxKind, string> = { gmail: 'gmail__', email: 'email__', outlook: 'outlook__' }
+const INTEGRATION: Record<MailboxKind, string> = { gmail: 'Gmail', email: 'Email', outlook: 'Outlook' }
+const LABEL: Record<MailboxKind, string> = { gmail: 'Gmail', email: 'a mailbox', outlook: 'Microsoft 365' }
+/**
+ * The calendar that goes with each mailbox. Microsoft 365 brings Outlook calendar; moving back
+ * to Gmail brings Google Calendar back. A plain IMAP mailbox has no calendar, so moving to it
+ * leaves the agent's calendar as it is.
+ */
+const CALENDAR: Record<MailboxKind, string | null> = { gmail: 'google-calendar__', email: null, outlook: 'outlook-calendar__' }
 
 function renamer(to: MailboxKind) {
-  const from = to === 'email' ? 'gmail' : 'email'
-  const pattern = new RegExp(`\\b${from}__([a-z_]+)`, 'g')
+  const others = (Object.keys(PREFIX) as MailboxKind[]).filter((k) => k !== to)
+  const swaps: Array<[RegExp, string]> = [[new RegExp(`\\b(${others.map((k) => PREFIX[k]).join('|')})([a-z_]+)`, 'g'), PREFIX[to]]]
+  const calendar = CALENDAR[to]
+  if (calendar) {
+    const otherCalendars = Object.values(CALENDAR).filter((c): c is string => Boolean(c) && c !== calendar)
+    // "google-calendar__x": the hyphenated prefix can't be preceded by a word character or "-".
+    swaps.push([new RegExp(`(?<![\\w-])(${otherCalendars.join('|')})([a-z_]+)`, 'g'), calendar])
+  }
+  /** "old -> new" for every tool renamed. */
   const found = new Set<string>()
   const text = (value: string): string =>
-    value.replace(pattern, (whole, action: string) => {
-      found.add(action)
-      return `${PREFIX[to]}${action}`
-    })
+    swaps.reduce(
+      (v, [pattern, prefix]) =>
+        v.replace(pattern, (_whole, oldPrefix: string, action: string) => {
+          found.add(`${oldPrefix}${action} -> ${prefix}${action}`)
+          return `${prefix}${action}`
+        }),
+      value
+    )
   const json = <T>(value: T): T => JSON.parse(text(JSON.stringify(value ?? null))) as T
-  return { text, json, found, from }
+  return { text, json, found }
 }
 
 export async function switchMailboxTools(input: { tenantId: string; to: MailboxKind; apply: boolean; actorUserId?: string | null }): Promise<MailboxSwitchResult> {
   const { tenantId, to, apply } = input
   if (apply) {
     const connection = await prisma.integration.findFirst({ where: { tenantId, name: INTEGRATION[to], isActive: true } })
-    if (!connection) throw new Error(`Connect ${to === 'email' ? 'a mailbox' : 'Gmail'} on the Integrations page first: agents can't use ${INTEGRATION[to]} until it is connected.`)
+    if (!connection) throw new Error(`Connect ${LABEL[to]} on the Integrations page first: agents can't use ${INTEGRATION[to]} until it is connected.`)
   }
 
   const agents = await prisma.agent.findMany({
@@ -91,12 +110,12 @@ export async function switchMailboxTools(input: { tenantId: string; to: MailboxK
       result.unchanged++
       continue
     }
-    const entry: MailboxSwitchAgent = { agentId: agent.id, name: agent.name, tools: [...r.found].sort().map((a) => `${r.from}__${a} -> ${PREFIX[to]}${a}`) }
+    const entry: MailboxSwitchAgent = { agentId: agent.id, name: agent.name, tools: [...r.found].sort() }
     result.agents.push(entry)
 
-    const missing = [...r.found].filter((a) => !toolRegistry.has(`${PREFIX[to]}${a}`))
+    const missing = [...r.found].map((pair) => pair.split(' -> ')[1]).filter((tool) => !toolRegistry.has(tool))
     if (missing.length) {
-      entry.skipped = `${INTEGRATION[to]} has no ${missing.map((a) => `${PREFIX[to]}${a}`).join(', ')}; change the agent's playbook first.`
+      entry.skipped = `${INTEGRATION[to]} has no ${missing.join(', ')}; change the agent's playbook first.`
       continue
     }
     const shared = skills.find(({ skill, changed }) => changed && skill.tenantId !== tenantId)

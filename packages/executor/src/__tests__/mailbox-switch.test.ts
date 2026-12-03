@@ -80,3 +80,29 @@ test('a playbook shared with other businesses is never changed for one of them',
     await prisma.skill.delete({ where: { id: shared.id } })
   }
 })
+
+test('moving to Microsoft 365 renames Gmail and Google Calendar tools to Outlook ones, and back', async () => {
+  const f = await createFixture({ requiredTools: ['gmail__send_email', 'google-calendar__find_free_time', 'google-calendar__create_event', 'hubspot-crm__search_contacts'] })
+  fixtures.push(f)
+  const preview = await switchMailboxTools({ tenantId: f.tenantId, to: 'outlook', apply: false })
+  assert.deepEqual(preview.agents[0].tools, [
+    'gmail__send_email -> outlook__send_email',
+    'google-calendar__create_event -> outlook-calendar__create_event',
+    'google-calendar__find_free_time -> outlook-calendar__find_free_time',
+  ])
+  await assert.rejects(switchMailboxTools({ tenantId: f.tenantId, to: 'outlook', apply: true }), /Connect Microsoft 365/)
+
+  await prisma.integration.create({ data: { name: 'Outlook', provider: 'microsoft', tenantId: f.tenantId, credentials: { encrypted: true }, config: { sandbox: true } } })
+  await switchMailboxTools({ tenantId: f.tenantId, to: 'outlook', apply: true })
+  const moved = await prisma.skill.findFirstOrThrow({ where: { tenantId: f.tenantId, requiredTools: { has: 'outlook__send_email' } } })
+  assert.deepEqual(moved.requiredTools, ['outlook__send_email', 'outlook-calendar__find_free_time', 'outlook-calendar__create_event', 'hubspot-crm__search_contacts'])
+
+  // Moving to a plain IMAP mailbox keeps the Outlook calendar (IMAP has none).
+  const toImap = await switchMailboxTools({ tenantId: f.tenantId, to: 'email', apply: false })
+  assert.deepEqual(toImap.agents[0].tools, ['outlook__send_email -> email__send_email'])
+
+  await prisma.integration.create({ data: { name: 'Gmail', provider: 'google', tenantId: f.tenantId, credentials: { encrypted: true }, config: { sandbox: true } } })
+  await switchMailboxTools({ tenantId: f.tenantId, to: 'gmail', apply: true })
+  const back = await prisma.skill.findFirstOrThrow({ where: { id: moved.id } })
+  assert.deepEqual(back.requiredTools, ['gmail__send_email', 'google-calendar__find_free_time', 'google-calendar__create_event', 'hubspot-crm__search_contacts'])
+})

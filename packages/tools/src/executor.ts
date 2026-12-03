@@ -1,11 +1,11 @@
 import { prisma } from '@ai-workforce/db'
-import { ApprovalLevel } from '@prisma/client'
+import { ApprovalLevel, type Prisma } from '@prisma/client'
 import type { RegisteredTool } from './registry'
 import { checkPermission } from './permissions'
 import { decideToolAction, type AutonomyStage, type ToolDecision } from './policy'
 import { getToolRiskProfile, type ToolRiskProfile } from './risk'
 import { sandboxExecute } from './sandbox'
-import { decryptCredentials } from './credentials'
+import { decryptCredentials, encryptCredentials } from './credentials'
 
 export class ToolPermissionDeniedError extends Error {
   constructor(
@@ -64,11 +64,11 @@ export const DEFAULT_TOOL_TIMEOUT_MS = 30_000
 export async function getIntegrationForAdapter(
   tenantId: string,
   adapterName: string
-): Promise<{ credentials: Record<string, unknown>; sandbox: boolean }> {
+): Promise<{ id: string; credentials: Record<string, unknown>; sandbox: boolean }> {
   const integration = await prisma.integration.findFirst({ where: { tenantId, name: adapterName, isActive: true } })
   if (!integration) throw new Error(`No active "${adapterName}" integration is configured for this tenant.`)
   const config = (integration.config ?? {}) as Record<string, unknown>
-  return { credentials: decryptCredentials(integration.credentials, tenantId), sandbox: config.sandbox === true }
+  return { id: integration.id, credentials: decryptCredentials(integration.credentials, tenantId), sandbox: config.sandbox === true }
 }
 
 /** Runs a tool on a tenant's connection: the real service, or the sandbox dataset for sandbox connections. */
@@ -80,7 +80,20 @@ export async function executeOnTenantConnection(
 ): Promise<unknown> {
   const connection = await getIntegrationForAdapter(tenantId, registered.adapter.name)
   if (connection.sandbox) return sandboxExecute(registered.toolName, validateToolInput(registered, input))
-  return executeToolCall(registered, input, connection.credentials, timeoutMs)
+  try {
+    return await executeToolCall(registered, input, connection.credentials, timeoutMs)
+  } finally {
+    // Adapters that refresh their own tokens (Microsoft: a new refresh token every time) hand
+    // back the newer credentials, which are stored so the connection keeps working.
+    const updated = registered.adapter.updatedCredentials?.(connection.credentials)
+    if (updated) {
+      try {
+        await prisma.integration.update({ where: { id: connection.id }, data: { credentials: encryptCredentials(updated, tenantId) as unknown as Prisma.InputJsonObject } })
+      } catch (error) {
+        console.warn(`[tools] could not save refreshed ${registered.adapter.name} credentials: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+  }
 }
 
 export async function getCredentialsForAdapter(

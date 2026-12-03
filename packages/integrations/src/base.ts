@@ -27,6 +27,11 @@ export interface IntegrationAdapter {
   readonly exchangeCode: (code: string, redirectUri: string) => Promise<Record<string, unknown>>
   readonly refreshToken: (refreshToken: string) => Promise<Record<string, unknown>>
   validateCredentials: (credentials: Record<string, unknown>) => Promise<boolean>
+  /**
+   * Newer credentials than the stored ones after a call, when the adapter refreshed them itself
+   * (Microsoft issues a new refresh token on every refresh). The tool executor saves them.
+   */
+  updatedCredentials?: (credentials: Record<string, unknown>) => Record<string, unknown> | null
 }
 
 export interface OAuthCredentials {

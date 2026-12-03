@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { Button, Badge } from '@ai-workforce/ui'
 import { formatDate } from '@ai-workforce/ui'
 import { EmailCard } from './EmailCard'
+import { MicrosoftCard } from './MicrosoftCard'
 
 interface Integration {
   id: string
@@ -183,6 +184,8 @@ export default function IntegrationsPage() {
           <span>{outcome.text}</span>
         </div>
       )}
+
+      <MicrosoftCard onChanged={fetchIntegrations} />
 
       {google && <GoogleCard status={google} onDisconnect={disconnectGoogle} busy={busy} />}
 

@@ -139,7 +139,9 @@ function simulatedWrite(toolName: string, input: Record<string, unknown>): Recor
 }
 
 /** Executes a tool against the sandbox dataset. `input` has already been validated. */
-export function sandboxExecute(toolName: string, input: unknown): Record<string, unknown> {
+export function sandboxExecute(outsideName: string, input: unknown): Record<string, unknown> {
+  // Outlook shows the same sample inbox as the IMAP mailbox, and Outlook calendar the same sample calendar.
+  const toolName = outsideName.replace(/^outlook__/, 'email__').replace(/^outlook-calendar__/, 'google-calendar__')
   const args = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
 

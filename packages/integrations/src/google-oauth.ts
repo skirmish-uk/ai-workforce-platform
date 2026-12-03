@@ -43,7 +43,8 @@ export function googleOAuthConfigured(env: Record<string, string | undefined> = 
 export interface OAuthStatePayload {
   tenantId: string
   userId: string
-  services: GoogleService[]
+  /** Which services the flow asked for (Google's or Microsoft's names); re-checked on the way back. */
+  services: string[]
   nonce: string
   /** Epoch ms after which the state is refused. */
   exp: number

@@ -60,6 +60,26 @@ const PROFILES: Record<string, ToolRiskProfile> = {
     sideEffects: 'Sends an email to external recipients as the connected mailbox. Cannot be recalled.',
   },
 
+  // Microsoft 365 Outlook (packages/integrations/src/outlook.ts): the same actions as the IMAP mailbox.
+  outlook__list_emails: READ,
+  outlook__get_email: READ,
+  outlook__search_emails: READ,
+  outlook__list_folders: READ,
+  outlook__create_draft: { risk: 'draft', idempotent: false, sideEffects: 'Saves an unsent draft in the Outlook Drafts folder.' },
+  outlook__modify_labels: { risk: 'write_reversible', idempotent: true, sideEffects: 'Changes read state, flag, importance or categories on a message.' },
+  outlook__move_email: { risk: 'write_reversible', idempotent: false, sideEffects: 'Moves a message to another folder (can be moved back).' },
+  outlook__send_email: {
+    risk: 'external_communication',
+    idempotent: false,
+    sideEffects: 'Sends an email to external recipients as the connected Microsoft 365 mailbox. Cannot be recalled.',
+  },
+  'outlook-calendar__list_events': READ,
+  'outlook-calendar__get_event': READ,
+  'outlook-calendar__find_free_time': READ,
+  'outlook-calendar__create_event': { risk: 'external_communication', idempotent: false, sideEffects: 'Creates an Outlook calendar event and sends invitations to any attendees.' },
+  'outlook-calendar__update_event': { risk: 'external_communication', idempotent: true, sideEffects: 'Changes an Outlook event and notifies attendees of the update.' },
+  'outlook-calendar__delete_event': { risk: 'destructive', idempotent: true, sideEffects: 'Deletes an Outlook event; attendees of a meeting you organised get a cancellation.' },
+
   // Google Calendar — creating/updating events emails invitations to attendees.
   'google-calendar__list_events': READ,
   'google-calendar__get_event': READ,

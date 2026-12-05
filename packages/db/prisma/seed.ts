@@ -371,6 +371,39 @@ async function seedOwned(agentId: string): Promise<boolean> {
   return !existing || existing.version <= 1
 }
 
+/**
+ * Voice for the rest of the team, so a visitor can talk to any of them (docs/VOICE.md). Cartesia's
+ * stock Australian voices (no cloning, so no consent records). Ava's is set with her agent.
+ */
+const TEAM_VOICES: Record<string, { voiceId: string; greeting: string }> = {
+  'demo-agent-1': { voiceId: '391f4c0a-f1a8-4c21-9aa2-7a07f0a4b0dc', greeting: "Hi, I'm Sarah, Demo Marketing Agency's AI sales assistant. How can I help?" }, // Bronte
+  'demo-manager-1': { voiceId: '79d2cf27-444a-4c3a-9eed-2ad5cf795a3b', greeting: "Hi, I'm Morgan, the AI front desk for Demo Marketing Agency's team. Tell me what you need and I'll pass it to the right teammate." }, // Fraser
+  'demo-scheduler-1': { voiceId: 'e98bd614-9b9d-4031-b930-ed72482af858', greeting: "Hi, I'm Riley, Demo Marketing Agency's AI scheduling assistant. Who would you like to meet, and when?" }, // Jasper
+  'demo-triage-1': { voiceId: 'a0e8430e-1267-4a4d-baa5-a5d5e53122a9', greeting: "Hi, I'm Iris, the AI assistant looking after Demo Marketing Agency's inbox. What would you like to know?" }, // Aila
+  'demo-enquiries-1': { voiceId: '12e85709-099c-480a-ba3e-875c41a9611a', greeting: "Hi, I'm Jordan, Demo Marketing Agency's AI assistant for website enquiries. What can I help you with?" }, // Arlo
+  'demo-crm-1': { voiceId: '79d2cf27-444a-4c3a-9eed-2ad5cf795a3b', greeting: "Hi, I'm Casey, the AI assistant that keeps Demo Marketing Agency's contact records tidy. What can I check for you?" }, // Fraser
+}
+
+/** The team's voice settings before reseeding rewrites their config (recorded voices, or voice switched off, are kept). */
+async function currentTeamVoices(): Promise<Map<string, unknown>> {
+  const agents = await prisma.agent.findMany({ where: { id: { in: Object.keys(TEAM_VOICES) } }, select: { id: true, config: true } })
+  return new Map(agents.flatMap((a) => {
+    const voice = (a.config as { voice?: unknown } | null)?.voice
+    return voice ? [[a.id, voice] as const] : []
+  }))
+}
+
+async function giveTeamVoices(before: Map<string, unknown>): Promise<void> {
+  for (const [id, preset] of Object.entries(TEAM_VOICES)) {
+    const agent = await prisma.agent.findUnique({ where: { id }, select: { config: true } })
+    if (!agent) continue
+    const config = (agent.config ?? {}) as Record<string, unknown>
+    const voice = before.get(id) ?? config.voice ?? { enabled: true, provider: 'cartesia', ...preset, vocabulary: ASSISTANT_VOCABULARY }
+    if (config.voice === voice) continue
+    await prisma.agent.update({ where: { id }, data: { config: { ...config, voice } as Prisma.InputJsonValue } })
+  }
+}
+
 /** Links a seed playbook unless the agent already uses some version of it (e.g. a newer one from a revision). */
 async function linkSkill(agentId: string, skill: { id: string; name: string }): Promise<void> {
   const sameName = await prisma.agentSkill.findFirst({ where: { agentId, skill: { name: skill.name } } })
@@ -520,6 +553,8 @@ async function main() {
       tenantId: demoTenant.id,
     },
   })
+
+  const teamVoicesBefore = await currentTeamVoices()
 
   // Create sample agent
   const agent = await prisma.agent.upsert({
@@ -730,6 +765,7 @@ Guidelines:
   // Showcase specialists: Riley (meetings), Iris (inbox triage), Casey (CRM hygiene).
   await seedShowcaseTeam(prisma, demoTenant.id, { seedOwned, linkSkill })
   await seedManagerPlaybook(prisma, demoTenant.id, { seedOwned, linkSkill })
+  await giveTeamVoices(teamVoicesBefore)
 
   // Shared memory and hand-offs for the whole team (also on agents revisions have changed).
   const demoAdminUser = await prisma.user.findUnique({ where: { email: 'admin@demo-agency.local' }, select: { id: true } })

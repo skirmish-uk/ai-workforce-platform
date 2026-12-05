@@ -2,6 +2,8 @@
 
 Agents can be talked to, not just typed to. The first voice agent is **Ava - Client Questions** (`demo-assistant-1`), a Knowledge Assistant that answers from the business's own documents. The design follows the "voice RAG agent" pattern: speech → text → retrieve from documents → model → text → speech. Each answer goes through the same agent runtime, rules and audit trail as a typed task.
 
+Since 5 Dec every demo agent can be called (`TEAM_VOICES` in `packages/db/prisma/seed.ts`), each with a Cartesia stock Australian voice and a greeting that says it's an AI: Sarah (Bronte), Morgan (Fraser; the front desk, so one call reaches the whole team), Riley (Jasper), Iris (Aila), Jordan (Arlo), Casey (Fraser). Reseeding keeps a voice someone recorded or switched off. Tested live: every greeting plays, and a call to Morgan ("could you ask the team what packages we offer for SEO?") was passed to Ava and answered aloud in 15 s.
+
 **Status (2026-10-13):** turn-based voice in the dashboard is built and verified end to end in headless Firefox. That run used a fake microphone and a local stand-in for the OpenAI API: greeting spoken, recording transcribed, answer retrieved from the FAQ document, reply spoken, run and usage recorded. It has **not** yet run against real OpenAI or Cartesia accounts. Phone calls and real-time streaming are not built (see §5).
 
 ---

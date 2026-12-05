@@ -155,6 +155,8 @@ All three are also reachable through Morgan's "Ask the team". Their test suites 
 
 **Ava** (client questions, voice) speaks with Cartesia's Australian "Bronte" voice and runs on `claude-haiku-5-5`. Besides answering from the documents she can check the calendar's free time and offer slots ("Tuesday at 10am or Wednesday at 2pm"); she never books, and says a person will confirm. Try in the Talk panel: "What are your opening hours?", "Could I come in for a chat this week?", "How much is the Growth package?".
 
+**Every agent can be called** (Talk panel on each agent's page), each with its own Australian voice. Best to show: call **Morgan**, the front desk, and ask for anything ("Ask the team what SEO packages we offer"): Morgan passes it to the right agent and says the answer. Actions that leave the business (emails, invites, record changes) are still only proposed: on a call the agent says it's passed it on for approval.
+
 ### Demo guide
 
 Signed in to the demo business, every dashboard page has a **Demo guide** button (bottom right): the walkthrough below as an 8-step checklist with where to go, what to do and what to say. Ticks are kept in that browser; the reset icon starts again.

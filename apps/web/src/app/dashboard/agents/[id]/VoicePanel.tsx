@@ -1362,6 +1362,26 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
     setPhaseBoth('idle')
   }
 
+  // "Talk" on the agents list opens this page with ?call=1: start the call straight away. Only
+  // after a click on this site (client-side navigation keeps it), since browsers won't play the
+  // agent's voice without one; otherwise (link opened in a new tab) the Start call button is shown.
+  const startCallRef = useRef(startCall)
+  startCallRef.current = startCall
+  const startButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('call') !== '1') return
+    url.searchParams.delete('call')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash) // a reload doesn't call again
+    const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+    if (activation && !activation.hasBeenActive) {
+      panel.current?.scrollIntoView({ block: 'start' })
+      startButton.current?.focus({ preventScroll: true })
+      return
+    }
+    void startCallRef.current()
+  }, [])
+
   useEffect(() => () => {
     stopEverything()
     recordingUrls.current.forEach((u) => URL.revokeObjectURL(u))
@@ -1455,7 +1475,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
           {label}
         </p>
         {!inCall ? (
-          <button onClick={startCall} disabled={phase !== 'idle'} className="inline-flex items-center gap-2 rounded-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white px-6 py-3 text-sm font-medium shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+          <button ref={startButton} onClick={startCall} disabled={phase !== 'idle'} className="inline-flex items-center gap-2 rounded-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white px-6 py-3 text-sm font-medium shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
             {phase === 'starting' ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}{turns.length ? 'Call again' : 'Start call'}
           </button>
         ) : (

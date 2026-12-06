@@ -190,7 +190,7 @@ export default function AgentsPage() {
                       <td className="px-4 sm:px-6 py-4 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                           {voice && (
-                            <Link href={`/dashboard/agents/${agent.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-800 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">
+                            <Link href={`/dashboard/agents/${agent.id}?call=1`} aria-label={`Talk to ${agent.name}`} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-800 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">
                               <Mic className="w-3.5 h-3.5" aria-hidden="true" />Talk
                             </Link>
                           )}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Loader2, Mic, MicOff, PhoneCall, PhoneOff, Play, Volume2 } from 'lucide-react'
+import { Hand, Loader2, Mic, MicOff, PhoneCall, PhoneOff, Play, Volume2 } from 'lucide-react'
 import { WAV_RATE, encodeWav } from './voice-audio'
 import { SpeechDetector, loadSpeechModel } from './speech-detector'
 import { ComparisonResults, TranscriberCompare, compareRecording, type Comparison } from './TranscriberCompare'
@@ -21,6 +21,8 @@ interface Turn {
   cut?: boolean
   runId?: string | null
   status?: string
+  /** This answer came from a look-up (calendar, records): later turns are told it was checked. */
+  lookedUp?: boolean
   /** Your own recording, kept in this tab only so you can hear what was sent. */
   recordingUrl?: string
   note?: string
@@ -181,6 +183,12 @@ const TAIL_MS = 250
  * doesn't interrupt it. Learned while the agent talks; with a headset it falls close to 0.
  */
 const INITIAL_ECHO_COUPLING = 0.3
+/**
+ * The most the echo estimate can learn. Uncapped it could reach 1 (the agent's voice from the
+ * speakers as loud at the mic as it is played), and then only shouting over the speakers
+ * interrupted it: callers on 10 Dec couldn't interrupt at all. The Stop button always works.
+ */
+const MAX_ECHO_COUPLING = 0.75
 /** Mic level over the expected echo that might be the caller (turns the agent down to check). */
 const SUSPECT_OVER_ECHO = 1.3
 /** Mic level over the expected echo that counts as the caller talking. */
@@ -702,7 +710,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
       .slice(-24) // the server shows the last 8; older turns still say what they did (outcome)
       // What a turn did, not only what was said: without it the agent took its own "I've passed
       // it on" for a promise and handed the same request over again every turn (26 Oct).
-      .map((t) => ({ who: t.who === 'you' ? 'caller' : 'agent', text: t.text, outcome: t.who === 'agent' && (t.status === 'escalated' || t.status === 'approval_required') ? t.status : undefined }))
+      .map((t) => ({ who: t.who === 'you' ? 'caller' : 'agent', text: t.text, outcome: t.who === 'agent' && (t.status === 'escalated' || t.status === 'approval_required') ? t.status : t.who === 'agent' && t.lookedUp ? 'looked_up' : undefined }))
     const form = new FormData()
     form.append('history', JSON.stringify(history))
     form.append('conversationId', conversationId.current)
@@ -925,6 +933,31 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
     }
   }
 
+  /**
+   * The Stop button (or Space) while the agent is talking: it stops at once and listens. Always
+   * works, whatever the room or the speakers: talking over it depends on the mic hearing the
+   * caller above the agent's own voice.
+   */
+  const stopTalking = () => {
+    if (phaseRef.current !== 'speaking' && phaseRef.current !== 'thinking') return
+    bargeIn()
+    answerDone.current = true
+    setPhaseBoth('listening')
+  }
+  const stopTalkingRef = useRef(stopTalking)
+  stopTalkingRef.current = stopTalking
+  useEffect(() => {
+    if (!inCall) return
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (e.code !== 'Space' || e.repeat || target?.closest('input, textarea, select, button, a, [contenteditable="true"]')) return
+      e.preventDefault()
+      stopTalkingRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [inCall])
+
   /** Speaking over the agent: stop it mid-sentence and listen. */
   const bargeIn = () => {
     vad.current.held = false
@@ -1026,7 +1059,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
           // set off the next pause. A clack or a clatter (not speech; it may stop by itself too)
           // says nothing about the echo, and learning from it made interrupting take ~3 s.
           const ownEcho = v.suspectSpeech && !v.loudTicks && !v.voiceHeard
-          if (ownEcho) v.echoCoupling = Math.min(1, Math.max(v.echoCoupling, v.suspectRatio * ECHO_MARGIN))
+          if (ownEcho) v.echoCoupling = Math.min(MAX_ECHO_COUPLING, Math.max(v.echoCoupling, v.suspectRatio * ECHO_MARGIN))
           v.holdAgainAt = performance.now() + (ownEcho ? HOLD_COOLDOWN_MS : NOISE_COOLDOWN_MS)
           hold(false)
           v.loudTicks = 0
@@ -1039,7 +1072,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
         // level ratcheted it up tick by tick, and interrupting then took ~3 s.
         if (!suspect && v.playerLevel > 0.01) {
           const echoLike = detector.current ? detector.current.speechLately() : true
-          v.echoCoupling = Math.min(1, Math.max(echoLike ? rms / v.playerLevel : 0, v.echoCoupling * ECHO_DECAY))
+          v.echoCoupling = Math.min(MAX_ECHO_COUPLING, Math.max(echoLike ? rms / v.playerLevel : 0, v.echoCoupling * ECHO_DECAY))
         }
         // From the first time the caller seemed to talk, even if that check was dropped and retried.
         if (suspect && !v.loudTicks && Date.now() - v.suspectAt > BARGE_IN_PRE_ROLL_MS) v.suspectAt = Date.now()
@@ -1173,7 +1206,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
           const line = pending.slice(0, newline).trim()
           pending = pending.slice(newline + 1)
           if (!line) continue
-          const event = JSON.parse(line) as { type: string; transcript?: string; runId?: string | null; rate?: number; text?: string; data?: string; ttsError?: string; status?: string; endCall?: boolean } & Partial<WordTimes>
+          const event = JSON.parse(line) as { type: string; transcript?: string; runId?: string | null; rate?: number; text?: string; data?: string; ttsError?: string; status?: string; endCall?: boolean; lookedUp?: boolean } & Partial<WordTimes>
           if (event.type === 'heard') {
             clearPartial()
             if (event.rate) rate.current = event.rate
@@ -1198,6 +1231,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
             update((t) => ({
               ...t,
               status: event.status,
+              lookedUp: event.lookedUp === true,
               runId: event.runId ?? t.runId,
               text: t.text || '(no answer)',
               // Said out loud as a short apology; written here too, so a failed answer never looks like silence.
@@ -1423,7 +1457,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
       : phase === 'listening' ? (muted ? 'Muted. Unmute to talk.' : 'Listening… just start talking')
       : phase === 'hearing' ? 'You’re speaking…'
       : phase === 'thinking' ? `${first} is thinking…`
-      : phase === 'speaking' ? `${first} is speaking. Talk to interrupt.`
+      : phase === 'speaking' ? `${first} is speaking. Talk over ${first} or press Stop.`
       : endedByAgent ? `${first} ended the call. Call again any time.`
       : `Call ${first}: talk naturally, no buttons. A headset works best.`
 
@@ -1494,6 +1528,18 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
                 {muted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
               </span>
               {muted ? 'Unmute' : 'Mute'}
+            </button>
+            <button
+              onClick={stopTalking}
+              disabled={phase !== 'speaking' && phase !== 'thinking'}
+              aria-keyshortcuts="Space"
+              title={`Stop ${first} and talk (or press Space)`}
+              className="group flex flex-col items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300 focus:outline-none disabled:opacity-40"
+            >
+              <span className="flex items-center justify-center w-14 h-14 rounded-full bg-primary-600 group-enabled:group-hover:bg-primary-700 text-white shadow-md transition-colors group-focus-visible:ring-2 group-focus-visible:ring-primary-400 group-focus-visible:ring-offset-2">
+                <Hand className="w-6 h-6" aria-hidden="true" />
+              </span>
+              Stop {first}
             </button>
             <button onClick={stopEverything} className="group flex flex-col items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300 focus:outline-none">
               <span className="flex items-center justify-center w-14 h-14 rounded-full bg-rose-600 group-hover:bg-rose-700 text-white shadow-md transition-colors group-focus-visible:ring-2 group-focus-visible:ring-rose-400 group-focus-visible:ring-offset-2">

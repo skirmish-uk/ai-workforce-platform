@@ -18,6 +18,9 @@ export const runtime = 'nodejs'
 const OUTCOME_NOTES: Record<string, string> = {
   escalated: ' [Done: this was handed over to the team on this call.]',
   approval_required: ' [Done: this was passed to the team for approval on this call.]',
+  // Without it the agent doubted its own earlier answer and told the caller "I haven't actually
+  // checked the calendar, please disregard those times", then found the same times (10 Dec).
+  looked_up: ' [Done: this came from a real look-up on this call; it is correct.]',
 }
 
 /**
@@ -32,12 +35,14 @@ function withConversation(transcript: string, rawHistory: FormDataEntryValue | n
   try {
     history = typeof rawHistory === 'string' ? JSON.parse(rawHistory) : []
   } catch { /* ignore a malformed history: the turn still works on its own */ }
-  const first = agentName.split(/\s+[-–]\s+|\s+/)[0] || 'You'
+  // The agent's own lines are "You:", not its name: labelled "Ava:", it copied the label and
+  // said "Ava: Thanks, Jordan…" out loud (10 Dec).
+  void agentName
   const said = (Array.isArray(history) ? history : []).filter((h) => (h.who === 'caller' || h.who === 'agent') && typeof h.text === 'string' && h.text.trim())
   const earlier = [...new Set(said.slice(0, -8).flatMap((h) => (h.who === 'agent' && OUTCOME_NOTES[String(h.outcome)] ? [OUTCOME_NOTES[String(h.outcome)].trim()] : [])))]
   const lines = said
     .slice(-8)
-    .map((h) => `${h.who === 'caller' ? 'Caller' : first}: ${String(h.text).replace(/\s+/g, ' ').trim().slice(0, 400)}${h.who === 'agent' ? OUTCOME_NOTES[String(h.outcome)] ?? '' : ''}`)
+    .map((h) => `${h.who === 'caller' ? 'Caller' : 'You'}: ${String(h.text).replace(/\s+/g, ' ').trim().slice(0, 400)}${h.who === 'agent' ? OUTCOME_NOTES[String(h.outcome)] ?? '' : ''}`)
   // How to talk on a call (length, tone, wrapping up) is in the agent's prompt for voice turns
   // (VOICE_STYLE); here only what has been said.
   if (!lines.length) return transcript
@@ -239,6 +244,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // Streamed answer (NDJSON): what was heard, then each sentence's audio as soon as it's
     // spoken, then the outcome. The agent's text arrives over Redis while the model writes it,
     // so the caller hears the first sentence while the rest is still being generated.
+    const agentFirst = agent.name.split(/\s+[-–]\s+|\s+/)[0] || 'Agent'
+    const speakerLabel = new RegExp(`^(?:${agentFirst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|You|Assistant|Agent|AI)\\s*:\\s*`, 'i')
     const forbidden = resolveAgentContract(agent).contract.definitionOfDone.checks
       .filter((c): c is Extract<typeof c, { type: 'output_not_contains' }> => c.type === 'output_not_contains')
       .map((c) => c.value.toLowerCase())
@@ -278,7 +285,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
          * Fixed lines (`fixed`) come whole from the cache.
          */
         const say = (sentence: string, fixed = false) => {
-          const text = sentence.trim()
+          // Never read out a speaker label the model copied from the call history ("Ava: …").
+          const text = sentence.trim().replace(speakerLabel, '').trim()
           // Spoken before the run's result checks: never say a phrase the agent's checks forbid.
           if (!text || forbidden.some((f) => text.toLowerCase().includes(f))) return
           spokenText = spokenText ? `${spokenText} ${text}` : text
@@ -438,7 +446,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         lap('speakMs')
         timings.totalMs = Date.now() - started
         // endCall: the agent said goodbye; the page hangs up about a second after it finishes speaking.
-        send({ type: 'done', status, runId, reply: spokenText, endCall, timings })
+        // Whether this answer used a look-up (calendar, records), so later turns know it was checked.
+        const lookedUp = (result?.toolCalls ?? []).some((c) => !c.toolName.startsWith('platform__'))
+        send({ type: 'done', status, runId, reply: spokenText, endCall, lookedUp, timings })
         recordTurn(agent, session.user.id, { runId, status, endCall: endCall || undefined, closedAfterHandOff: closing || undefined, confidence, hintRetried, ...sttUsage, ttsCharacters: characters, ttsModel, ttsError, timings })
         if (!closed) controller.close()
       },

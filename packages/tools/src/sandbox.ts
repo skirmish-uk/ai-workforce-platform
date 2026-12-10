@@ -12,26 +12,27 @@ import { getToolRiskProfile } from './risk'
  */
 
 const CONTACTS = [
-  { id: '901', properties: { firstname: 'Priya', lastname: 'Shah', email: 'priya@harbourdental.example', company: 'Harbour Dental', phone: '+61 2 5550 0101', lifecyclestage: 'lead', hs_lead_status: 'NEW', notes_last_contacted: '' } },
-  { id: '902', properties: { firstname: 'Tom', lastname: 'Lee', email: 'tom.lee@brightstack.example', company: 'BrightStack Software', phone: '+61 3 5550 0202', lifecyclestage: 'lead', hs_lead_status: 'IN_PROGRESS', numemployees: '120', notes_last_contacted: daysAgo(2) } },
-  { id: '903', properties: { firstname: 'Maria', lastname: 'Gonzalez', email: 'maria@cloudnine-analytics.example', company: 'CloudNine Analytics', phone: '+61 2 5550 0303', lifecyclestage: 'marketingqualifiedlead', hs_lead_status: 'OPEN', numemployees: '340', notes_last_contacted: daysAgo(12) } },
-  { id: '904', properties: { firstname: 'James', lastname: 'Okafor', email: 'james@okafor-plumbing.example', company: 'Okafor Plumbing', phone: '+61 7 5550 0404', lifecyclestage: 'lead', hs_lead_status: 'NEW', numemployees: '6', notes_last_contacted: '' } },
-  // Deliberately messy, so CRM Hygiene (Casey) has something real to find: a duplicate of Tom Lee
-  // with a differently spelled company, and a lead with no company, phone or lifecycle stage.
-  { id: '905', properties: { firstname: 'Thomas', lastname: 'Lee', email: 'tom.lee@brightstack.example', company: 'Brightstack', phone: '', lifecyclestage: 'lead', hs_lead_status: 'NEW', notes_last_contacted: '' } },
-  { id: '906', properties: { firstname: 'Lena', lastname: 'Park', email: 'lena@northwind-logistics.example', company: '', phone: '', lifecyclestage: '', hs_lead_status: 'NEW', notes_last_contacted: '' } },
+  // The clinic's patient contact list (contact details only: no health information is kept here).
+  { id: '901', properties: { firstname: 'Margaret', lastname: 'Wilson', email: 'margaret.wilson@example.com', phone: '02 5550 0101', lifecyclestage: 'customer', hs_lead_status: 'CONNECTED', notes: 'Patient since 2019. Prefers morning appointments and a phone call over email.', notes_last_contacted: daysAgo(40) } },
+  { id: '902', properties: { firstname: 'Tom', lastname: 'Nguyen', email: 'tom.nguyen@example.net', phone: '0491 570 156', lifecyclestage: 'customer', hs_lead_status: 'IN_PROGRESS', notes: 'Two children, aged 7 and 10.', notes_last_contacted: daysAgo(2) } },
+  { id: '903', properties: { firstname: 'Linda', lastname: 'Harris', email: 'linda.harris@example.org', phone: '0491 570 110', lifecyclestage: 'lead', hs_lead_status: 'NEW', notes: 'New patient enquiry. Nervous about dentists.', notes_last_contacted: '' } },
+  { id: '904', properties: { firstname: 'George', lastname: 'Papadopoulos', email: 'george.p@example.com', phone: '02 5550 0144', lifecyclestage: 'customer', hs_lead_status: 'CONNECTED', notes: 'Has a partial denture.', notes_last_contacted: daysAgo(12) } },
+  // Deliberately messy, so Casey has something real to find: Margaret Wilson entered twice under a
+  // different first name, and a new patient with no phone number or status.
+  { id: '905', properties: { firstname: 'Maggie', lastname: 'Wilson', email: 'margaret.wilson@example.com', phone: '', lifecyclestage: 'customer', hs_lead_status: 'NEW', notes: '', notes_last_contacted: '' } },
+  { id: '906', properties: { firstname: 'Robert', lastname: 'King', email: 'robert.king@example.net', phone: '', lifecyclestage: '', hs_lead_status: 'NEW', notes: '', notes_last_contacted: '' } },
 ]
 
 const EMAILS = [
-  { id: 'm-101', threadId: 't-101', labelIds: ['INBOX', 'UNREAD'], from: 'Maria Gonzalez <maria@cloudnine-analytics.example>', subject: 'SEO proposal for CloudNine?', snippet: 'Hi, we spoke at the SaaS meetup. Could you send a proposal for SEO and LinkedIn ads? Budget is around $8k a month.', receivedAt: daysAgo(0) },
-  { id: 'm-102', threadId: 't-102', labelIds: ['INBOX', 'UNREAD'], from: 'Growth Weekly <news@growthweekly.example>', subject: 'This week in B2B marketing', snippet: 'Five landing page tests that doubled demo bookings, plus our pick of the week…', receivedAt: daysAgo(1) },
-  { id: 'm-103', threadId: 't-103', labelIds: ['INBOX', 'UNREAD', 'IMPORTANT'], from: 'Sam Patel <sam@lexpartners.example>', subject: 'URGENT: contract renewal terms', snippet: 'Our legal team needs the revised liability clause before Friday or we cannot renew. Please call me.', receivedAt: daysAgo(0) },
-  { id: 'm-104', threadId: 't-104', labelIds: ['INBOX'], from: 'Tom Lee <tom.lee@brightstack.example>', subject: 'Re: Your SEO audit', snippet: 'Thanks for the audit. Can we talk next week about the content plan?', receivedAt: daysAgo(2) },
+  { id: 'm-101', threadId: 't-101', labelIds: ['INBOX', 'UNREAD'], from: 'Linda Harris <linda.harris@example.org>', subject: 'First visit - a bit nervous', snippet: "Hi, I haven't been to a dentist in years and I'm quite nervous. Could I book a check-up? Mornings suit me best.", receivedAt: daysAgo(0) },
+  { id: 'm-102', threadId: 't-102', labelIds: ['INBOX', 'UNREAD'], from: 'Dental Supplies Co <news@dentalsupplies.example>', subject: 'December specials on gloves and masks', snippet: 'Stock up before the holidays: 15% off gloves, masks and bibs this month…', receivedAt: daysAgo(1) },
+  { id: 'm-103', threadId: 't-103', labelIds: ['INBOX', 'UNREAD', 'IMPORTANT'], from: 'George Papadopoulos <george.p@example.com>', subject: 'URGENT: broken tooth, a lot of pain', snippet: "I broke a back tooth on a nut last night and it's really painful. Can someone see me today?", receivedAt: daysAgo(0) },
+  { id: 'm-104', threadId: 't-104', labelIds: ['INBOX'], from: 'Tom Nguyen <tom.nguyen@example.net>', subject: "Re: The kids' check-ups", snippet: "Thanks for the reminder. Could we move the kids' check-ups to after school on Thursday?", receivedAt: daysAgo(2) },
 ]
 
 const FILES = [
-  { id: 'f-201', name: 'Case study - BrightStack SEO.pdf', mimeType: 'application/pdf', modifiedTime: daysAgo(30) },
-  { id: 'f-202', name: 'Proposal template 2026.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', modifiedTime: daysAgo(60) },
+  { id: 'f-201', name: 'New patient form.pdf', mimeType: 'application/pdf', modifiedTime: daysAgo(30) },
+  { id: 'f-202', name: 'Fee schedule 2027.pdf', mimeType: 'application/pdf', modifiedTime: daysAgo(60) },
 ]
 
 function daysAgo(days: number): string {
@@ -165,7 +166,7 @@ export function sandboxExecute(outsideName: string, input: unknown): Record<stri
       return contact ? { sandbox: true, ...contact, note: SANDBOX_NOTE } : { sandbox: true, error: 'Contact not found', note: SANDBOX_NOTE }
     }
     case 'hubspot-crm__get_deal':
-      return { sandbox: true, id: str(args.id) || '701', properties: { dealname: 'BrightStack - SEO retainer', amount: '7500', dealstage: 'presentationscheduled' }, note: SANDBOX_NOTE }
+      return { sandbox: true, id: str(args.id) || '701', properties: { dealname: 'Margaret Wilson - new dentures', amount: '2800', dealstage: 'presentationscheduled' }, note: SANDBOX_NOTE }
     case 'gmail__list_emails':
     case 'gmail__search_emails': {
       const query = str(args.query)
@@ -201,10 +202,10 @@ export function sandboxExecute(outsideName: string, input: unknown): Record<stri
     case 'google-calendar__list_events': {
       const cal = new SandboxCalendar(str(args.timeMin))
       const [first] = cal.businessDays(1)
-      return { sandbox: true, events: [{ id: 'e-301', summary: 'Team stand-up', start: cal.at(first, 9), end: cal.at(first, 9, 30) }, { id: 'e-302', summary: 'BrightStack content review', start: cal.at(first, 11, 30), end: cal.at(first, 12, 30) }], note: SANDBOX_NOTE }
+      return { sandbox: true, events: [{ id: 'e-301', summary: 'Check-up and clean: Margaret Wilson', start: cal.at(first, 9), end: cal.at(first, 9, 45) }, { id: 'e-302', summary: 'Denture adjustment: George Papadopoulos', start: cal.at(first, 11, 30), end: cal.at(first, 12) }], note: SANDBOX_NOTE }
     }
     case 'google-calendar__get_event':
-      return { sandbox: true, id: str(args.eventId) || 'e-302', summary: 'BrightStack content review', note: SANDBOX_NOTE }
+      return { sandbox: true, id: str(args.eventId) || 'e-302', summary: 'Denture adjustment: George Papadopoulos', note: SANDBOX_NOTE }
     case 'google-drive__list_files':
     case 'google-drive__search_files':
       return { sandbox: true, files: FILES.filter((f) => matches(f, str(args.query))), note: SANDBOX_NOTE }

@@ -141,6 +141,10 @@ export const STOCK_VOICES = [
   { id: '391f4c0a-f1a8-4c21-9aa2-7a07f0a4b0dc', name: 'Bronte', description: 'Australian, female: bright and trustworthy' },
   { id: '12e85709-099c-480a-ba3e-875c41a9611a', name: 'Arlo', description: 'Australian, male: friendly, mid-toned' },
   { id: '79d2cf27-444a-4c3a-9eed-2ad5cf795a3b', name: 'Fraser', description: 'Australian, male: bright and articulate' },
+  { id: '7d7d769c-5ab1-4dd5-bb17-ec8d4b69d03d', name: 'Eleanor', description: 'Australian, female: clear and professional' },
+  { id: '2a12b36c-7f9b-4c3a-9f7a-72731b15323a', name: 'Ella', description: 'Australian, female: caring and approachable' },
+  { id: 'a0e8430e-1267-4a4d-baa5-a5d5e53122a9', name: 'Aila', description: 'Australian, female: calm and paced' },
+  { id: 'e98bd614-9b9d-4031-b930-ed72482af858', name: 'Jasper', description: 'Australian, male: bright and expressive' },
 ] as const
 
 /**

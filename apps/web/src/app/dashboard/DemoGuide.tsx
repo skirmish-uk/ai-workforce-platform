@@ -11,14 +11,14 @@ import { Check, ChevronRight, Presentation, RotateCcw, X } from 'lucide-react'
  * step says where to go, what to do and what to point out. Ticks are kept in this browser only.
  */
 const STEPS = [
-  { href: '/dashboard', title: 'The team at work', do: 'Start on the home page.', say: 'Real numbers from the audit trail: tasks finished, time saved, cost per task (cents), and what is waiting for a person.' },
-  { href: '/dashboard/cases', title: 'Work moving through the team', do: 'Team cases → "New enquiry from the website".', say: 'Sarah qualifies the lead, drafts the reply and CRM record, and hands the booking to Riley, who already knows Alex takes discovery calls. Under a minute.' },
-  { href: '/dashboard/approvals', title: 'People stay in charge', do: 'Open Approvals; reject one with a reason.', say: 'Nothing goes out unapproved. The reason becomes a lesson that agent remembers next time.' },
-  { href: '/dashboard/memory', title: 'The team learns the business', do: 'Show What the team knows, then tell Ava something in her chat ("from 1 December we close at 4:30").', say: 'Every agent uses it straight away. Things a customer says wait here for you to confirm; customers can\'t teach the team rules.' },
-  { href: '/dashboard/agents/demo-assistant-1', title: 'A voice agent', do: 'Talk to Ava: ask about packages, interrupt her, then say goodbye.', say: 'Australian voice, answers from the business\'s documents, offers real free times, hangs up politely.' },
-  { href: '/dashboard/improvements', title: 'Self-improvement', do: 'Show the Improvements page (or run the staged self-repair, DEMO.md).', say: 'The manager proposes a fix, the platform tests it against the live version, and only promotes it if it scores at least as well. Rolling back takes one click and a reason.' },
-  { href: '/dashboard/onboarding', title: 'Onboarding in minutes', do: 'Learn from your website: paste the prospect\'s own site.', say: 'About a minute later the team knows their services, prices, hours and FAQs, lists what\'s missing and suggests a team. Undo afterwards.' },
-  { href: '/dashboard/team', title: 'Safety', do: 'Team page: point at Stop all agents.', say: 'Kill switches, spend caps, approval levels and an audit trail for every action.' },
+  { href: '/dashboard/agents/demo-assistant-1', title: 'Call the receptionist', do: 'Talk to Ava: give your name, ask "How much is a check-up?" and "Could I come in next week?", then say goodbye.', say: 'A friendly Australian voice that answers like the clinic\'s best receptionist, uses your name, offers real free times, and never books anything without the clinic saying yes.' },
+  { href: '/dashboard', title: 'What the team did today', do: 'Start on the home page.', say: 'Real numbers: jobs finished, time saved, cost per job (cents), and what is waiting for a person.' },
+  { href: '/dashboard/cases', title: 'A new patient, start to finish', do: 'Team cases → "New patient enquiry".', say: 'Sarah writes back to the new patient and adds her to the contact list, and Riley finds her an appointment. Under a minute.' },
+  { href: '/dashboard/approvals', title: 'Nothing happens without you', do: 'Open Approvals; turn one down with a reason.', say: 'Every email and booking waits for a yes from the clinic. The reason you give is remembered next time.' },
+  { href: '/dashboard/memory', title: 'The team learns the clinic', do: 'Show What the team knows, then tell Ava something in her chat ("from 1 January we close at 4:30 on Fridays").', say: 'Every agent knows it straight away. Things a caller says wait here for you to confirm, so callers can\'t change the rules.' },
+  { href: '/dashboard/improvements', title: 'The team gets better by itself', do: 'Show the Improvements page (or run the staged self-repair, DEMO.md).', say: 'The practice manager suggests a fix, the platform tests it first, and only uses it if it works at least as well. Undoing it takes one click.' },
+  { href: '/dashboard/onboarding', title: 'Set up in minutes', do: 'Learn from your website: paste the clinic\'s own website.', say: 'About a minute later the team knows their treatments, fees, hours and common questions, and lists what\'s missing. Undo afterwards.' },
+  { href: '/dashboard/team', title: 'Safety', do: 'Team page: point at Stop all agents.', say: 'One button stops every agent. Spending limits, approvals and a record of every action.' },
 ]
 
 const KEY = 'demo-guide-done'

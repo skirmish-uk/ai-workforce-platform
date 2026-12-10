@@ -19,11 +19,11 @@ const KEY_NAMES: Record<string, string> = { openai: 'OPENAI_API_KEY', deepgram: 
 
 /** Sentences with the names, numbers and phrasing that go wrong most on calls. */
 const SAMPLE_SENTENCES = [
-  'Hi, it’s Maria from CloudNine Analytics. Could I book a chat for Thursday at two?',
-  'What does the Growth package include, and is there a minimum term?',
-  'We’re a thirty-person IT company in Glasgow, and we want more leads from LinkedIn.',
+  'Hi, it’s Margaret Wilson. Could I book a check-up for Thursday at two?',
+  'How much is a check-up and clean, and can I claim it on my health fund?',
+  'My bottom denture’s cracked and it’s rubbing on my gum.',
   'Actually, can we make that Friday morning instead? Half nine would be ideal.',
-  'Is the ad spend on top of the Growth package price, or included in it?',
+  'Do you bulk bill the kids, or is there a gap to pay?',
 ]
 
 /** Sends one recording (as WAV) to every configured transcriber. */

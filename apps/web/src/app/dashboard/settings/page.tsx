@@ -113,7 +113,7 @@ export default function SettingsPage() {
           <CardContent className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Workspace Name</label>
-              <Input defaultValue="Demo Marketing Agency" />
+              <Input defaultValue="Demo Family Dental" />
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Industry</label>

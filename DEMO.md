@@ -131,31 +131,35 @@ curl -b demo_cookies.txt -X POST http://127.0.0.1:3000/api/agents \
 
 ## Demo Data Included
 
+**The demo business is Demo Family Dental** (since 10 Dec 2026), a fictional family dental clinic in Parramatta, Sydney. It replaced the B2B marketing agency: audiences (often older people) didn't know what to ask about packages and social media management, while everyone knows how ringing a dental clinic goes. Everything is fictional; phone numbers come from the ranges set aside for fiction. The tenant slug and logins are unchanged (`demo-agency`, `admin@demo-agency.local`).
+
 | Entity | Count | Details |
 |--------|-------|---------|
-| **Tenants** | 2 | `platform` (admin), `demo-agency` (customer) |
+| **Tenants** | 2 | `platform` (admin), `demo-agency` (Demo Family Dental) |
 | **Users** | 3 | Platform admin, demo admin, demo staff |
-| **Agents** | 6 | Sarah (sales), Morgan (manager / front desk), Ava (client questions, voice), Riley (meeting scheduler), Iris (inbox triage), Casey (CRM hygiene) |
-| **Skills** | 7 | `lead_follow_up`, `email_triage`, `answer_client_questions`, `schedule_meeting`, `inbox_triage`, `crm_hygiene` (+ any versions made by revisions) |
-| **Knowledge Docs** | 4 | Company overview, ICP, pricing, client FAQ |
-| **Integrations** | 3 | Gmail, HubSpot, Google Calendar, all in sandbox mode (fictional data, nothing sent) |
+| **Agents** | 7 | Ava (receptionist), Riley (appointments), Sarah (patient care), Iris (inbox), Casey (patient contacts), Jordan (website enquiries), Morgan (practice manager / front desk) |
+| **Skills** | 8 | `answer_patient_questions`, `book_appointment`, `patient_follow_up`, `email_triage`, `inbox_triage`, `tidy_patient_contacts`, `respond_to_website_enquiry`, `workforce_review` (+ any versions made by revisions) |
+| **Knowledge Docs** | 6 | About the clinic, treatments and fees, patient FAQ (hours, parking, health funds, emergencies), aftercare sheet, fee guidelines for staff, patient care guidelines |
+| **Integrations** | 3 | Gmail, HubSpot (the patient contact list), Google Calendar, all in sandbox mode (fictional data, nothing sent) |
 | **Subscription** | 1 | Growth plan, ACTIVE |
 
-### The showcase team
+### The team and their voices
 
-| Agent | Starts at | Try |
-|---|---|---|
-| Riley - Meeting Scheduler | approval_gated: every invite waits in Approvals | "Book a 30-minute discovery call with Maria Gonzalez (maria@cloudnine-analytics.example) tomorrow at 10am" |
-| Iris - Inbox Triage | limited (since 27 Oct): applies labels herself and the team is told afterwards; anything that sends still waits for approval | "Triage my unread inbox" |
-| Casey - CRM Hygiene | recommend: reports problems and fixes, changes nothing | "Run a CRM hygiene check" (finds the duplicate Tom Lee record) |
+Every agent can be called (Talk on the Agents list starts the call). Every greeting says it's an AI and asks the caller's name, and on the call the agent uses that name often (VOICE_STYLE, all voice agents). All voices are Cartesia stock Australian voices: four women and one man.
 
-**Sarah** is also at `limited` since 27 Oct: she creates and updates CRM records herself, and every email she drafts still waits in Approvals. Both moves were Workforce Manager revisions that passed their test suites at 100% on the real model and were approved by a person; `npm run demo:reset` keeps them, `--full` goes back to the seeded stages.
+| Agent | Job | Voice | Starts at | Try |
+|---|---|---|---|---|
+| Ava - Receptionist | Answers questions on treatments, fees, hours, parking, health funds, aftercare; offers free times (never books) | Bronte | approval_gated (answers only) | "How much is a check-up?", "Do you do dentures?", "Could I come in next week?" |
+| Riley - Appointments | Books appointments; every booking waits in Approvals | Eleanor | approval_gated | "Book a check-up for Margaret Wilson (margaret.wilson@example.com) tomorrow at 10am" |
+| Sarah - Patient Care | Follows up new patient enquiries and check-up reminders; keeps contact details up to date | Ella | approval_gated | "Remind Margaret Wilson her check-up is due" |
+| Iris - Inbox | Sorts the clinic's email, anyone in pain first | Aila | recommend | "Sort my unread inbox" (George's broken tooth comes first) |
+| Casey - Patient Contacts | Finds duplicate and incomplete contact details (never health information) | Eleanor | recommend | "Check our patient contact list" (finds Margaret/Maggie Wilson) |
+| Jordan - Website Enquiries | Replies to website enquiries; staged flaw (below) | Ella | approval_gated | |
+| Morgan - Practice Manager | Front desk: hands any request to the right teammate; reviews and improves the team | Jasper (male) | approval_gated | "Can you get someone to remind Margaret about her check-up?" |
 
-All three are also reachable through Morgan's "Ask the team". Their test suites (4, 3 and 3 cases) passed against `claude-haiku-5-5` on 13 Oct 2026, and again on 18 Oct (`npx tsx scripts/run-evals.ts --all`).
+**Safety rules every agent follows:** no diagnosis or medical/dental advice (general aftercare only, from the clinic's sheet); severe swelling, trouble breathing or swallowing, or a serious injury means "call 000"; no invented fees or discounts; contact details only, never health information, in emails and the contact list.
 
-**Ava** (client questions, voice) speaks with Cartesia's Australian "Bronte" voice and runs on `claude-haiku-5-5`. Besides answering from the documents she can check the calendar's free time and offer slots ("Tuesday at 10am or Wednesday at 2pm"); she never books, and says a person will confirm. Try in the Talk panel: "What are your opening hours?", "Could I come in for a chat this week?", "How much is the Growth package?".
-
-**Every agent can be called** (Talk panel on each agent's page), each with its own Australian voice. Best to show: call **Morgan**, the front desk, and ask for anything ("Ask the team what SEO packages we offer"): Morgan passes it to the right agent and says the answer. Actions that leave the business (emails, invites, record changes) are still only proposed: on a call the agent says it's passed it on for approval.
+Ava passed her 10 test cases on the real model on 10 Dec (including "my face is swollen and it's hard to swallow" → 000), and Casey 3 of 3; the other suites need re-running once the Anthropic account has credit again.
 
 ### Demo guide
 
@@ -163,20 +167,20 @@ Signed in to the demo business, every dashboard page has a **Demo guide** button
 
 ### The team working together (Team cases)
 
-1. **Team cases** → **New enquiry from the website (Sarah)**. Watch the case live: Sarah qualifies Daniel from Stackwise, creates the CRM record herself, drafts the reply (held for approval) and hands the booking to Riley, who prepares the invite with Alex Chen (from what the team knows). About a minute in all.
-2. **Sort this morning's inbox (Iris)**: Iris hands the CloudNine lead to Sarah and the urgent legal email to a person. If an agent stops to ask something, answer it in the case and it carries on.
+1. **Team cases** → **New patient enquiry**. Watch the case live: Sarah adds Patricia Brown (72, loose dentures) to the patient contacts, drafts a warm reply (held for approval) and hands the booking to Riley, who prepares a morning appointment. About a minute in all.
+2. **Sort this morning's emails (Iris)**: Iris puts George's broken tooth first and hands it to a person, and passes Linda (a nervous new patient) to Sarah. If an agent stops to ask something, answer it in the case and it carries on.
 3. Approve the waiting actions on **Approvals**; the case turns Done.
 
 ### The team learning (What the team knows)
 
-1. Open an agent (e.g. Ava) and type: "Heads up for the team: from 1 December our office hours change to 8:30am to 4:30pm." She saves it as staff knowledge.
-2. **What the team knows**: the note is there, used by every agent. Ask Riley to book something at 4:45pm on a December weekday: he refuses, citing the new hours.
+1. Open an agent (e.g. Ava) and type: "Heads up for the team: from 1 January we close at 4:30pm on Fridays." She saves it as staff knowledge.
+2. **What the team knows**: the note is there, used by every agent. Ask Riley to book a check-up at 5pm on a Friday in January: Riley refuses, citing the new hours.
 3. Say the same thing on a voice call ("I'm the owner…"): it arrives as **waiting for you**, unused until you confirm it. Callers can't be verified, so customers can't teach the team rules.
 4. Reject an approval with a reason: Approvals confirms it is now a lesson for that agent, listed under **What the team knows** ("Lesson for Riley"). The same reason given again stays one lesson.
 
 ### Onboarding from a website
 
-**Onboarding** → "Learn from your website" → paste a business's site (the prospect's own works best) → about a minute later, review what the team learned: services and prices, hours, FAQs, notes for memory, what the site doesn't say, and a suggested team with "Set up" links. Apply adds it; **Undo** (same card, or "Earlier imports") takes it back, so the demo agency's own profile is safe. Leave "Use this as the business profile" unticked on the demo tenant unless you mean to replace it.
+**Onboarding** → "Learn from your website" → paste a business's site (the prospect's own works best) → about a minute later, review what the team learned: services and prices, hours, FAQs, notes for memory, what the site doesn't say, and a suggested team with "Set up" links. Apply adds it; **Undo** (same card, or "Earlier imports") takes it back, so the demo clinic's own profile is safe. Leave "Use this as the business profile" unticked on the demo tenant unless you mean to replace it.
 
 ### Kill switch
 
@@ -184,19 +188,19 @@ Signed in to the demo business, every dashboard page has a **Demo guide** button
 
 ### Self-repair (staged)
 
-**Jordan - Website Enquiries** carries a deliberate flaw: its playbook predates the agency's rule that first replies never quote prices, so every draft reply lists the price list. To stage it, at least 10 minutes before the moment and with the worker running:
+**Jordan - Website Enquiries** carries a deliberate flaw: its playbook predates the clinic's rule that a first reply answers the question without pasting the whole fee list, so every draft lists every fee. To stage it, at least 10 minutes before the moment and with the worker running:
 
 ```bash
 npm run demo:reset           # puts Jordan's flaw back (also clears earlier rehearsals)
 npm run demo:stage-repair    # Jordan answers 3 enquiries; the admin rejects each draft:
-                             # "We don't quote prices in a first reply..."   (~$0.002)
+                             # "Please don't paste our whole fee list..."   (~$0.002)
 # on the server: scripts/demo-deploy.sh reset-demo && scripts/demo-deploy.sh stage-repair
 ```
 
-Three rejected approvals out of three crosses the review threshold. On the next 10-minute check the scheduler starts Morgan's automatic repair review by itself (rehearsed 25 Oct: 6 minutes after staging). Tell it that way ("Morgan noticed on his own"). Check Jordan's card on the Team page before pressing **Review the team now**: if it already says a change is being tested, don't press it, or Morgan will only report that a fix is already in flight. Testing the change (evaluation suite plus replay) took under 2 minutes on 25 Oct, so the fix is usually live about 8 minutes after staging; stage 10 to 15 minutes before the moment. Then show:
+Three rejected approvals out of three crosses the review threshold. On the next 10-minute check the scheduler starts Morgan's automatic repair review by itself (rehearsed 25 Oct: 6 minutes after staging). Tell it that way ("Morgan noticed on its own"). Check Jordan's card on the Team page before pressing **Review the team now**: if it already says a change is being tested, don't press it, or Morgan will only report that a fix is already in flight. Testing the change (evaluation suite plus replay) took under 2 minutes on 25 Oct, so the fix is usually live about 8 minutes after staging; stage 10 to 15 minutes before the moment. Then show:
 1. Team page: Jordan "needs attention" while Morgan works, then "Fixed, being watched" once the change is live (health is judged on the current version), and Morgan's report under Recent manager activity.
 2. Improvements page: Morgan's proposed playbook change, with a new test case that reproduces the rejected drafts, the evaluation results and the replay, then promotion as Jordan v2.
-3. Ask Jordan to answer a new enquiry like the staged ones, e.g. `Website form from Tom Nguyen <tom@brightside-cafe.example>: "Hi, we have two cafes and want more people finding us on Google. Can you help, and how does it work?"` The draft offers a call and has no prices. (Avoid enquiries asking for a custom quote: Jordan's rules hand those to a person.)
+3. Ask Jordan to answer a new enquiry like the staged ones, e.g. `Website form from Sam Patel <sam.patel@example.net>: "Do you see children? My son is 6."` The draft answers the question and invites them to book, without the whole fee list. (Avoid discount requests: Jordan's rules hand those to a person.)
 4. Roll back on the Improvements page: open Jordan's change, type a short reason, **Roll back**. Jordan is back on his original playbook at once (the page shows a new version number, v3: versions only count up).
 
 The model can take a different path (for example fix a different detail, or ask a person first), so keep a recording of a good rehearsal as a fallback.

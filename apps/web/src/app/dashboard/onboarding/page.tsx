@@ -112,7 +112,7 @@ export default function OnboardingPage() {
         return (
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <Input label="Industry" value={formData.industry} onChange={e => handleChange('industry', e.target.value)} placeholder="e.g., Marketing Agency" required />
+              <Input label="Industry" value={formData.industry} onChange={e => handleChange('industry', e.target.value)} placeholder="e.g., Dental clinic" required />
               <Input label="Geography" value={formData.geography} onChange={e => handleChange('geography', e.target.value)} placeholder="e.g., Australia" required />
             </div>
             <Input label="Company Size" value={formData.companySize} onChange={e => handleChange('companySize', e.target.value)} placeholder="e.g., 10-50 employees" required />

@@ -25,15 +25,15 @@ test('sandbox connections: look-ups return fictional data and approved actions a
   })
   // No executeTool override: this goes through the real connection lookup.
   const llm = scriptedLLM([
-    toolUse([{ name: SEARCH, input: { query: 'Priya' } }]),
+    toolUse([{ name: SEARCH, input: { query: 'Linda' } }]),
     (params) => {
       const lastResult = JSON.stringify(params.messages.at(-1))
-      assert.match(lastResult, /Harbour Dental/, 'the model sees the sandbox contact')
+      assert.match(lastResult, /linda\.harris@example\.org/, 'the model sees the sandbox contact')
       assert.match(lastResult, /Sandbox connection/, 'and is told it is sandbox data')
-      return toolUse([{ name: SEND, input: { to: ['priya@harbourdental.example'], subject: 'Your website refresh', body: 'Hi Priya, could we book a call?' } }])
+      return toolUse([{ name: SEND, input: { to: ['linda.harris@example.org'], subject: 'Your first visit', body: 'Hi Linda, could we book you in?' } }])
     },
   ])
-  const run = await runAgent(f.agentId, 'Follow up with Priya', { deps: { createClient: llm.createClient, sleep: async () => undefined } })
+  const run = await runAgent(f.agentId, 'Follow up with Linda', { deps: { createClient: llm.createClient, sleep: async () => undefined } })
   assert.deepEqual(run.toolCalls.map((c) => `${c.toolName}:${c.status}`), [`${SEARCH}:simulated`, `${SEND}:approval_required`])
 
   const admin = await prisma.user.create({ data: { email: `admin-${f.tenantId}@example.test`, role: 'CUSTOMER_ADMIN', tenantId: f.tenantId } })

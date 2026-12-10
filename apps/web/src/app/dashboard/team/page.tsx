@@ -179,7 +179,7 @@ export default function TeamPage() {
                 id="team-request"
                 value={request}
                 onChange={(e) => setRequest(e.target.value)}
-                placeholder="e.g. Follow up with Maria at CloudNine about her SEO enquiry"
+                placeholder="e.g. Remind Margaret Wilson that her check-up is due"
                 className="flex-1 min-w-[16rem] px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
               <Button type="submit" disabled={!request.trim() || running !== null}><Send className="w-4 h-4 mr-2" />Send</Button>

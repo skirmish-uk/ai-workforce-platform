@@ -227,7 +227,7 @@ export function EmailCard({ onChanged }: { onChanged: () => void }) {
           </div>
           <div>
             <label className={label} htmlFor="mail-from">Sender name (optional)</label>
-            <input id="mail-from" className={field} value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} placeholder="Demo Marketing Agency" />
+            <input id="mail-from" className={field} value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} placeholder="Demo Family Dental" />
           </div>
           <div>
             <label className={label} htmlFor="mail-user">Login name, if not the address (optional)</label>

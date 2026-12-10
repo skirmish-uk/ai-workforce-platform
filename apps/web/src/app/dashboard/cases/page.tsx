@@ -57,16 +57,16 @@ const CASE = {
 /** Ready-made work for the demo team (sandbox connections: nothing real is sent). */
 const PRESETS = [
   {
-    label: 'Sort this morning’s inbox',
+    label: 'Sort this morning’s emails',
     agentId: 'demo-triage-1',
-    title: 'Morning inbox',
-    brief: 'Go through the unread emails in the shared inbox. Sort each one, flag anything urgent, and hand each piece of work to the teammate who handles it (new enquiries and leads to Sarah, meeting requests to Riley, contact details to update to Casey). Then give me the summary.',
+    title: 'Morning emails',
+    brief: 'Go through the unread emails in the clinic inbox. Sort each one, flag anything urgent (anyone in pain first), and hand each piece of work to the teammate who handles it (new patients to Sarah, bookings to Riley). Then give me the summary.',
   },
   {
-    label: 'New enquiry from the website',
+    label: 'New patient enquiry',
     agentId: 'demo-agent-1',
-    title: 'Website enquiry: Stackwise',
-    brief: 'New lead from the website form. Daniel Okafor (daniel.okafor@stackwise.example, 0413 555 274), Head of Marketing at Stackwise, a B2B SaaS company in Sydney with about 180 staff. Message: "We are launching in the UK next quarter and want help with account-based marketing and LinkedIn ads. Could we do a call next Tuesday or Wednesday morning?" Follow up with him, get the call booked, and make sure he is in the CRM.',
+    title: 'New patient: Patricia Brown',
+    brief: 'New patient enquiry from the website. Patricia Brown (patricia.brown@example.com, 0491 570 157), 72, has just moved to Parramatta. Message: "My dentures are getting loose and they rub. Could I see someone next Tuesday or Wednesday morning? I have a health fund." Write back to her, get her appointment booked, and make sure she is in our patient contacts.',
   },
 ]
 

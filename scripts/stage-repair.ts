@@ -24,9 +24,9 @@ import { decideApproval, runAgent } from '@ai-workforce/executor'
 import { STAGED_REPAIR_AGENT_ID, STAGED_REPAIR_REJECTION } from '../packages/db/prisma/seed-showcase'
 
 const ENQUIRIES = [
-  'Website form from Priya Shah <priya@harbourdental.example>: "Hi, do you do SEO for a small dental group? What would it involve?"',
-  'Website form from James Okafor <james@okafor-plumbing.example>: "We need more leads from Google. Can someone tell me about your packages?"',
-  'Website form from Lena Park <lena@northwind-logistics.example>: "We are looking at LinkedIn ads for next quarter. How do you usually work with new clients?"',
+  'Website form from Patricia Brown <patricia.brown@example.com>: "Hi, do you make dentures? Mine are getting loose."',
+  'Website form from Tom Nguyen <tom.nguyen@example.net>: "How much is a check-up for my two kids, aged 7 and 10?"',
+  'Website form from Linda Harris <linda.harris@example.org>: "I am nervous about dentists. What happens at a first visit?"',
 ]
 
 async function main(): Promise<void> {

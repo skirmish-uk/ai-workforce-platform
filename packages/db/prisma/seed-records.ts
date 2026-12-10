@@ -46,6 +46,10 @@ const PATIENTS: Patient[] = [
 const APPOINTMENTS: Array<[string, number, number, string, string, number, 'booked' | 'completed' | 'cancelled' | 'no_show']> = [
   ['margaret', -170, 9, 'Check-up and clean', 'Sophie Martin', 45, 'completed'],
   ['margaret', 12, 9, 'Check-up and clean', 'Sophie Martin', 45, 'booked'],
+  // Today (or the next weekday): Home's "Coming up" always has something to show.
+  ['helen', 0, 10, 'Check-up and clean', 'Sophie Martin', 45, 'booked'],
+  ['robert', 0, 14, 'Filling', 'Dr Daniel Ross', 30, 'booked'],
+  ['tom', 1, 15, "Children's check-ups (2)", 'Grace Lee', 60, 'booked'],
   ['tom', -60, 15, "Children's check-ups (2)", 'Grace Lee', 60, 'completed'],
   ['george', -25, 8, 'Emergency: broken tooth', 'Dr Daniel Ross', 30, 'completed'],
   ['george', -18, 10, 'Filling', 'Dr Daniel Ross', 30, 'completed'],

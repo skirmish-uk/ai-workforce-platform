@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { THEME_SCRIPT } from './app/theme-script'
 
 /**
  * Optional site-wide password for public demo deployments (docs/DEPLOY.md). The demo logins
@@ -68,19 +69,25 @@ function accessPage(next: string, wrong: boolean): NextResponse {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>AI Workforce demo</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f5f5f7; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#d1d5db; --accent:#4f46e5; --err:#b91c1c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0b0d12; --card:#151923; --ink:#f3f4f6; --muted:#9ca3af; --line:#2d3343; --accent:#818cf8; --err:#f87171; } }
+  :root { color-scheme: light; --bg:#f6f7fb; --card:rgba(255,255,255,.78); --ink:#111827; --muted:#6b7280; --field:#fff; --edge:rgba(15,23,42,.10); --accent:#0284c7; --accent-ink:#fff; --err:#b91c1c; --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px -12px rgba(15,23,42,.18); }
+  :root.dark { color-scheme: dark; --bg:#0b0d12; --card:rgba(30,32,40,.62); --ink:#f3f4f6; --muted:#9ca3af; --field:rgba(255,255,255,.06); --edge:rgba(255,255,255,.14); --accent:#0ea5e9; --err:#f87171; --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -12px rgba(0,0,0,.55); }
   * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width:100%; max-width:380px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px; }
-  h1 { font-size:20px; margin:0 0 4px; } p { margin:0 0 20px; color:var(--muted); font-size:14px; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; color:var(--ink); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(60rem 40rem at 10% -10%, rgba(14,165,233,.14), transparent 60%), radial-gradient(50rem 36rem at 100% 0%, rgba(244,114,182,.10), transparent 60%), radial-gradient(60rem 40rem at 50% 110%, rgba(45,212,191,.10), transparent 60%), var(--bg); background-attachment: fixed; }
+  main { width:100%; max-width:400px; background:var(--card); -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4); border-radius:28px; padding:32px; box-shadow:var(--shadow); }
+  h1 { font-size:22px; margin:0 0 4px; } p { margin:0 0 20px; color:var(--muted); font-size:15px; }
   label { display:block; font-size:14px; font-weight:600; margin-bottom:6px; }
-  input { width:100%; padding:10px 12px; font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:8px; }
+  input { width:100%; padding:12px 16px; font:inherit; color:inherit; background:var(--field); border:1px solid var(--edge); border-radius:18px; }
   input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-  button { width:100%; margin-top:16px; padding:10px 12px; font:inherit; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:8px; cursor:pointer; }
+  button[type=submit] { width:100%; margin-top:16px; padding:12px 16px; font:inherit; font-weight:600; color:var(--accent-ink); background:var(--accent); border:0; border-radius:999px; cursor:pointer; }
+  .theme { position:fixed; top:16px; right:16px; width:40px; height:40px; border:0; border-radius:999px; background:var(--card); color:var(--ink); box-shadow:var(--shadow); cursor:pointer; font-size:18px; line-height:40px; }
   .err { color:var(--err); font-size:14px; margin:10px 0 0; }
-</style></head>
-<body><main>
+</style>
+<script>${THEME_SCRIPT}</script>
+</head>
+<body>
+<button class="theme" type="button" aria-label="Switch between light and dark" title="Light or dark" onclick="var d=!document.documentElement.classList.contains('dark');document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';try{localStorage.setItem('theme',d?'dark':'light')}catch(e){}">&#9680;</button>
+<main>
   <h1>AI Workforce demo</h1>
   <p>This demo is private. Enter the password you were given.</p>
   <form method="post" action="${ACCESS_PATH}">

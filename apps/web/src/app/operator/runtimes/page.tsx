@@ -1,9 +1,13 @@
+'use client'
+
 import { Suspense } from 'react'
 import { Search, Server, MoreVertical, Edit, Trash2, RefreshCw, Play, Pause, Square, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@ai-workforce/ui'
 import { DataTable } from '../../../components/data-table'
 import { Badge } from '@ai-workforce/ui'
+import { useEffect, useState } from 'react'
+import { useCached } from '../../../lib/use-cached'
 
 interface RuntimeRow {
   id: string
@@ -18,17 +22,14 @@ interface RuntimeRow {
   deployedAt?: string | null
 }
 
-async function getRuntimes(searchParams: { page?: string; search?: string; tenantId?: string }) {
+/** The API address for this list (the page loads it in the browser, through the shared cache). */
+function getRuntimesUrl(searchParams: { page?: string; search?: string; tenantId?: string }): string {
   const params = new URLSearchParams()
   if (searchParams.page) params.set('page', searchParams.page)
-  if (searchParams.search) params.set('search', searchParams.search)
+  if (searchParams?.search) params.set('search', searchParams?.search)
   if (searchParams.tenantId) params.set('tenantId', searchParams.tenantId)
   
-  const res = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/operator/runtimes?${params}`, {
-    cache: 'no-store',
-  })
-  if (!res.ok) return null
-  return res.json()
+  return `/api/operator/runtimes?${params}`
 }
 
 function RuntimesSkeleton() {
@@ -140,9 +141,11 @@ const columns = [
   },
 ]
 
-export default async function RuntimesPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ page?: string; search?: string; tenantId?: string }> }) {
-  const searchParams = await searchParamsPromise
-  const data = await getRuntimes(searchParams)
+export default function RuntimesPage() {
+  // The list's filters come from the address (?page=&search=), read once in the browser.
+  const [searchParams, setSearchParams] = useState<Record<string, string> | null>(null)
+  useEffect(() => { setSearchParams(Object.fromEntries(new URLSearchParams(window.location.search).entries())) }, [])
+  const { data } = useCached<any>(searchParams ? getRuntimesUrl(searchParams) : null)
 
   return (
     <div className="space-y-6">
@@ -154,6 +157,7 @@ export default async function RuntimesPage({ searchParams: searchParamsPromise }
       </div>
 
       <Suspense fallback={<RuntimesSkeleton />}>
+        {!data && <RuntimesSkeleton />}
         {data && (
           <Card>
             <CardHeader>
@@ -164,11 +168,11 @@ export default async function RuntimesPage({ searchParams: searchParamsPromise }
                   <input
                     type="search"
                     placeholder="Search runtimes..."
-                    defaultValue={searchParams.search || ''}
+                    defaultValue={searchParams?.search || ''}
                     className="pl-10 pr-4 py-2 w-64 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
-                        const params = new URLSearchParams(searchParams as any)
+                        const params = new URLSearchParams((searchParams ?? {}) as any)
                         params.set('search', (e.target as HTMLInputElement).value)
                         params.set('page', '1')
                         window.location.href = `/operator/runtimes?${params.toString()}`
@@ -188,7 +192,7 @@ export default async function RuntimesPage({ searchParams: searchParamsPromise }
                   total: data.meta.total,
                   totalPages: data.meta.totalPages,
                   onPageChange: (page) => {
-                    const params = new URLSearchParams(searchParams as any)
+                    const params = new URLSearchParams((searchParams ?? {}) as any)
                     params.set('page', page.toString())
                     window.location.href = `/operator/runtimes?${params.toString()}`
                   },

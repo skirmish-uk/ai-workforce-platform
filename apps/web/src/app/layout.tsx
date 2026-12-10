@@ -22,7 +22,8 @@ export default function RootLayout({
         {/* Light or dark before the first paint (saved choice, else the device setting). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      {/* .liquid: the site-wide look (soft tinted background, frosted rounded surfaces; globals.css). */}
+      <body className={`${inter.variable} font-sans antialiased liquid min-h-screen`}>
         <Providers>{children}</Providers>
       </body>
     </html>

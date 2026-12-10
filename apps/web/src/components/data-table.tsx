@@ -42,8 +42,8 @@ export function DataTable<T extends Record<string, any>>({
   const sortedData = useMemo(() => {
     if (!sortConfig) return data
     return [...data].sort((a, b) => {
-      const aVal = a[sortConfig.key]
-      const bVal = b[sortConfig.key]
+      const aVal = valueAt(a, String(sortConfig.key))
+      const bVal = valueAt(b, String(sortConfig.key))
       if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1
       if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1
       return 0
@@ -115,9 +115,9 @@ export function DataTable<T extends Record<string, any>>({
               {columns.map((column) => (
                 <td key={column.accessorKey} className="px-4 py-3 text-sm text-neutral-900 dark:text-neutral-50">
                   {column.cell ? (
-                    column.cell({ row: { original: row, getValue: (k: string) => row[k] } })
+                    column.cell({ row: { original: row, getValue: (k: string) => valueAt(row, k) } })
                   ) : (
-                    String(row[column.accessorKey] ?? '')
+                    String(valueAt(row, String(column.accessorKey)) ?? '')
                   )}
                 </td>
               ))}
@@ -155,4 +155,9 @@ export function DataTable<T extends Record<string, any>>({
       )}
     </div>
   )
+}
+
+/** A value by key, following dots into nested objects ("_count.users"): such columns showed blank. */
+function valueAt(row: unknown, key: string): any {
+  return key.split('.').reduce<any>((v, part) => (v == null ? undefined : v[part]), row)
 }

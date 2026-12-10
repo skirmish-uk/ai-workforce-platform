@@ -101,7 +101,7 @@ export function DashboardNav({
   }
 
   return (
-    <div className="liquid min-h-screen">
+    <div className="min-h-screen">
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div
@@ -328,7 +328,7 @@ const iconButton = 'inline-flex h-10 w-10 shrink-0 items-center justify-center r
  * words as its accessible name, so screen readers don't depend on it). Shown only on devices that
  * can hover or when focused, never covering what it labels.
  */
-function Tip({ label, side, className, wideOnly, children }: { label: string; side: 'right' | 'above' | 'below'; className?: string; wideOnly?: boolean; children: ReactNode }) {
+export function Tip({ label, side, className, wideOnly, children }: { label: string; side: 'right' | 'above' | 'below'; className?: string; wideOnly?: boolean; children: ReactNode }) {
   return (
     <span className={clsx('group/tip relative inline-flex', className)}>
       {children}

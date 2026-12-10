@@ -6,7 +6,8 @@ import { useSession } from 'next-auth/react'
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, Lightbulb, Phone, Sparkles, UserRound, Workflow, XCircle } from 'lucide-react'
 import { formatDateTime } from '@ai-workforce/ui'
 import { useViewMode } from './view-mode'
-import { TeamCards } from './TeamCards'
+import { TEAM_URL } from './TeamCards'
+import { money as aud, useTerms, whenLabel } from './records-ui'
 import { useCached } from '../../lib/use-cached'
 import { Loading, Skeleton } from '../../components/Skeleton'
 
@@ -266,67 +267,130 @@ function greeting(): string {
 }
 
 /**
- * Home in the simple view: what needs you, your team with Call and Message buttons, and two
- * plain numbers for the week. The full impact dashboard is in the advanced view.
+ * Home in the simple view: your day at a glance. What needs you, the next appointments, money
+ * that's overdue, what the AI team did lately, and the week in numbers, plus one tap to call the
+ * receptionist. The team itself (call or message anyone) is on "Your team", not repeated here.
  */
 function SimpleHome({ name, data }: { name?: string; data: Impact | null }) {
   const decide = data ? data.waiting.approvals + data.waiting.handovers : 0
+  const { data: team } = useCached<{ data?: Array<{ id: string; name: string; role: string; status: string; config?: { voice?: { enabled?: boolean } } }> }>(TEAM_URL)
+  const reception = team?.data?.find((a) => a.status !== 'ARCHIVED' && a.config?.voice?.enabled && /recept|front desk/i.test(`${a.name} ${a.role}`))
+  const { data: upcoming, loading: loadingUpcoming } = useCached<{ data: Array<{ id: string; startsAt: string; kind: string; staffName: string | null; client: { id: string; firstName: string; lastName: string } }> }>('/api/appointments?day=upcoming', { refreshMs: 60_000 })
+  const { data: accounts } = useCached<{ totals: { owing: number; overdue: number; overdueCount: number } }>('/api/accounts?show=overdue', { refreshMs: 60_000 })
+  const { Many } = useTerms()
+  const card = 'rounded-[1.75rem] bg-white/75 dark:bg-neutral-900/60 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_10px_30px_-12px_rgb(15_23_42/0.14)] p-6'
   return (
     <div className="space-y-8 max-w-6xl">
-      <div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-neutral-50">{greeting()}{name ? `, ${name}` : ''}</h1>
-        <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">Your AI team is here to help. Call or message any of them.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-neutral-50">{greeting()}{name ? `, ${name}` : ''}</h1>
+          <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">Here&apos;s your day.</p>
+        </div>
+        {reception && (
+          <Link href={`/dashboard/agents/${reception.id}?call=1`} className="inline-flex items-center gap-2 rounded-full bg-primary-600 px-6 py-3.5 text-base font-semibold text-white shadow-[0_10px_30px_-10px_rgb(2_132_199/0.6)] hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+            <Phone className="w-5 h-5" aria-hidden="true" />Call {reception.name.split(/\s+[-–]\s+/)[0]}, the receptionist
+          </Link>
+        )}
       </div>
 
-      {!data && (
-        <Loading label="Checking what needs you">
-          <Skeleton className="h-16 rounded-[1.75rem]" />
-        </Loading>
-      )}
-
-      {data && (decide > 0 ? (
-        <Link href="/dashboard/approvals" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-6 py-5 hover:bg-amber-100 dark:hover:bg-amber-900/30">
+      {!data ? (
+        <Loading label="Checking what needs you"><Skeleton className="h-16 rounded-[1.75rem]" /></Loading>
+      ) : decide > 0 ? (
+        <Link href="/dashboard/approvals" className="flex flex-wrap items-center justify-between gap-4 rounded-[1.75rem] bg-amber-50 dark:bg-amber-900/20 px-6 py-5 shadow-[0_10px_30px_-12px_rgb(180_83_9/0.25)] hover:bg-amber-100 dark:hover:bg-amber-900/30">
           <span className="flex items-center gap-3 text-lg font-semibold text-amber-900 dark:text-amber-100">
             <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />
             {decide === 1 ? '1 thing is waiting for you' : `${decide} things are waiting for you`}
           </span>
-          <span className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-base font-semibold text-white">Have a look<ArrowRight className="w-5 h-5" aria-hidden="true" /></span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-base font-semibold text-white">Have a look<ArrowRight className="w-5 h-5" aria-hidden="true" /></span>
         </Link>
       ) : (
-        <p className="flex items-center gap-3 rounded-2xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 px-6 py-4 text-lg text-green-900 dark:text-green-100">
+        <p className="flex items-center gap-3 rounded-[1.75rem] bg-green-50 dark:bg-green-900/20 px-6 py-4 text-lg text-green-900 dark:text-green-100">
           <CheckCircle2 className="w-6 h-6 shrink-0" aria-hidden="true" />Nothing needs you right now.
         </p>
-      ))}
-
-      <section aria-labelledby="team-heading" className="space-y-4">
-        <h2 id="team-heading" className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">Your team</h2>
-        <TeamCards />
-      </section>
-
-      {!data && (
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">This week</h2>
-          <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-36 rounded-[1.75rem]" />)}</div>
-        </div>
       )}
 
-      {data && (
-        <section aria-labelledby="week-heading" className="space-y-4">
-          <h2 id="week-heading" className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">This week</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6">
-              <p className="text-base text-neutral-600 dark:text-neutral-400">Jobs done</p>
-              <p className="text-4xl font-bold text-neutral-900 dark:text-neutral-50 mt-1 tabular-nums">{data.tasks.finished}</p>
-              {data.calls > 0 && <p className="text-base text-neutral-600 dark:text-neutral-400 mt-1">including {data.calls} phone call{data.calls === 1 ? '' : 's'}</p>}
-            </div>
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6">
-              <p className="text-base text-neutral-600 dark:text-neutral-400">Time saved</p>
-              <p className="text-4xl font-bold text-neutral-900 dark:text-neutral-50 mt-1 tabular-nums">{hours(data.minutesSaved)}</p>
-              <p className="text-base text-neutral-600 dark:text-neutral-400 mt-1">compared with doing it by hand</p>
-            </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section aria-labelledby="upcoming-heading" className={`${card} lg:col-span-2`}>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 id="upcoming-heading" className="text-xl font-semibold text-neutral-900 dark:text-neutral-50">Coming up</h2>
+            <Link href="/dashboard/clients" className="text-sm font-medium text-primary-700 dark:text-primary-300 hover:underline">{Many}</Link>
           </div>
+          {loadingUpcoming ? (
+            <Loading label="Loading appointments" className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</Loading>
+          ) : !upcoming?.data.length ? (
+            <p className="text-neutral-600 dark:text-neutral-400">No appointments booked.</p>
+          ) : (
+            <ul className="space-y-2">
+              {upcoming.data.map((a) => (
+                <li key={a.id}>
+                  <Link href={`/dashboard/clients/${a.client.id}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 rounded-2xl px-3 py-2.5 hover:bg-white dark:hover:bg-white/5">
+                    <span className="w-48 shrink-0 font-semibold text-neutral-900 dark:text-neutral-50 tabular-nums whitespace-nowrap">{whenLabel(a.startsAt)}</span>
+                    <span className="text-neutral-800 dark:text-neutral-200">{a.client.firstName} {a.client.lastName}</span>
+                    <span className="text-sm text-neutral-500 dark:text-neutral-400">{a.kind}{a.staffName ? ` · ${a.staffName}` : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
-      )}
+
+        <section aria-labelledby="money-heading" className={card}>
+          <h2 id="money-heading" className="text-xl font-semibold text-neutral-900 dark:text-neutral-50 mb-4">Money</h2>
+          {!accounts ? (
+            <Loading label="Loading accounts"><Skeleton className="h-24" /></Loading>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-base text-neutral-600 dark:text-neutral-400">Overdue</p>
+              <p className={`text-4xl font-bold tabular-nums ${accounts.totals.overdue > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>{aud(accounts.totals.overdue)}</p>
+              <p className="text-sm text-neutral-600 dark:text-neutral-400">{accounts.totals.overdueCount ? `${accounts.totals.overdueCount} invoice${accounts.totals.overdueCount === 1 ? '' : 's'} · ${aud(accounts.totals.owing)} owed in all` : 'Nothing overdue'}</p>
+              <Link href="/dashboard/accounts" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 dark:text-primary-300 hover:underline">Accounts<ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section aria-labelledby="lately-heading" className={`${card} lg:col-span-2`}>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 id="lately-heading" className="text-xl font-semibold text-neutral-900 dark:text-neutral-50">What your team did lately</h2>
+            <Link href="/dashboard/agents" className="text-sm font-medium text-primary-700 dark:text-primary-300 hover:underline">Your team</Link>
+          </div>
+          {!data ? (
+            <Loading label="Loading recent work" className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</Loading>
+          ) : !data.activity.length ? (
+            <p className="text-neutral-600 dark:text-neutral-400">Nothing yet this week. Call or message someone on <Link href="/dashboard/agents" className="underline">Your team</Link> to get started.</p>
+          ) : (
+            <ul className="space-y-3">
+              {data.activity.slice(0, 6).map((a, k) => {
+                const st = STATUS[a.status]
+                const Icon = a.kind === 'voice' ? Phone : st?.icon ?? Sparkles
+                return (
+                  <li key={k} className="flex items-start gap-3">
+                    <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${st?.className ?? 'text-primary-500'}`} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-base text-neutral-800 dark:text-neutral-200 line-clamp-2"><Link href={`/dashboard/agents/${a.agentId}`} className="font-semibold hover:underline">{first(a.agentName)}</Link> · {a.summary}</p>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{st?.label ?? a.status} · {formatDateTime(a.at)}</p>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="week-heading" className={card}>
+          <h2 id="week-heading" className="text-xl font-semibold text-neutral-900 dark:text-neutral-50 mb-4">This week</h2>
+          {!data ? (
+            <Loading label="Loading the week"><Skeleton className="h-32" /></Loading>
+          ) : (
+            <dl className="space-y-4">
+              <div><dt className="text-base text-neutral-600 dark:text-neutral-400">Jobs done</dt><dd className="text-3xl font-bold tabular-nums text-neutral-900 dark:text-neutral-50">{data.tasks.finished}</dd></div>
+              <div><dt className="text-base text-neutral-600 dark:text-neutral-400">Phone calls answered</dt><dd className="text-3xl font-bold tabular-nums text-neutral-900 dark:text-neutral-50">{data.calls}</dd></div>
+              <div><dt className="text-base text-neutral-600 dark:text-neutral-400">Time saved</dt><dd className="text-3xl font-bold tabular-nums text-neutral-900 dark:text-neutral-50">{hours(data.minutesSaved)}</dd></div>
+            </dl>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

@@ -2,13 +2,14 @@ import { Suspense } from 'react'
 import { Search, DollarSign, TrendingUp, TrendingDown, Building2, Bot, Server, CreditCard, Calculator } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@ai-workforce/ui'
 import { formatCurrency } from '@ai-workforce/ui'
+import { internalApi } from '../../../lib/internal-api'
 
 async function getCosts(searchParams: { page?: string; tenantId?: string }) {
   const params = new URLSearchParams()
   if (searchParams.page) params.set('page', searchParams.page)
   if (searchParams.tenantId) params.set('tenantId', searchParams.tenantId)
   
-  const res = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/operator/costs?${params}`, {
+  const res = await internalApi(`/api/operator/costs?${params}`, {
     cache: 'no-store',
   })
   if (!res.ok) return null

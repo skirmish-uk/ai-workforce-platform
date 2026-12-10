@@ -39,6 +39,19 @@ export function dayLabel(iso: string | Date | null | undefined, withTime = false
   }
 }
 
+/** "Today, 10:00 am", "Tomorrow, 3:00 pm" or "Mon 14 Dec, 8:00 am", in the business's time zone. */
+export function whenLabel(iso: string | Date): string {
+  const d = new Date(iso)
+  const tz = displayTimeZone
+  const dayKey = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
+  const time = d.toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' })
+  const today = new Date()
+  const tomorrow = new Date(today.getTime() + 86_400_000)
+  if (dayKey(d) === dayKey(today)) return `Today, ${time}`
+  if (dayKey(d) === dayKey(tomorrow)) return `Tomorrow, ${time}`
+  return `${d.toLocaleDateString('en-AU', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`
+}
+
 export function PageHeader({ title, intro, action }: { title: string; intro?: string; action?: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4">

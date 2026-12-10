@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@ai-workforce/auth'
 import Link from 'next/link'
+import { ThemeToggle } from './theme'
 
 export default async function HomePage() {
   const session = await getServerSession(authOptions)
@@ -12,23 +13,25 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen flex flex-col">
-      <header className="border-b border-neutral-200 dark:border-neutral-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      {/* A floating frosted bar, the same look as the app. */}
+      <header className="sticky top-0 z-30 px-3 pt-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 h-14 flex items-center justify-between gap-3 rounded-full bg-white/70 dark:bg-neutral-900/60 backdrop-blur-xl shadow-[0_8px_30px_-12px_rgb(15_23_42/0.25)] dark:shadow-[0_8px_30px_-12px_rgb(0_0_0/0.6)]">
           <div className="flex items-center gap-2">
             <svg className="w-8 h-8 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
             </svg>
-            <span className="text-xl font-bold text-neutral-900 dark:text-neutral-50">AI Workforce</span>
+            <span className="text-xl font-bold text-neutral-900 dark:text-neutral-50 whitespace-nowrap">AI Workforce</span>
           </div>
-          <nav className="flex items-center gap-4">
-            <Link href="/demo" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+          <nav className="flex items-center gap-1 sm:gap-3">
+            <Link href="/demo" className="hidden sm:inline px-3 py-2 rounded-full text-sm font-medium text-primary-700 dark:text-primary-300 hover:bg-white/70 dark:hover:bg-white/10">
               Demo
             </Link>
-            <Link href="/auth/signin" className="text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100">
+            <Link href="/auth/signin" className="px-3 py-2 rounded-full text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-white/10">
               Sign in
             </Link>
-            <Link href="/auth/signin" className="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors">
-              Get Started
+            <ThemeToggle />
+            <Link href="/auth/signin" className="hidden sm:inline-flex px-5 py-2 bg-primary-600 text-white text-sm font-medium rounded-full hover:bg-primary-700 transition-colors">
+              Get started
             </Link>
           </nav>
         </div>
@@ -47,13 +50,13 @@ export default async function HomePage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/auth/signin"
-              className="w-full sm:w-auto px-8 py-3 bg-primary-600 text-white text-lg font-medium rounded-lg hover:bg-primary-700 transition-colors"
+              className="w-full sm:w-auto px-8 py-3.5 bg-primary-600 text-white text-lg font-medium rounded-full shadow-[0_10px_30px_-10px_rgb(2_132_199/0.6)] hover:bg-primary-700 transition-colors"
             >
               Request a Demo
             </Link>
             <Link
               href="/demo"
-              className="w-full sm:w-auto px-8 py-3 border-2 border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 text-lg font-medium rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors"
+              className="w-full sm:w-auto px-8 py-3.5 bg-white/75 dark:bg-white/10 text-neutral-800 dark:text-neutral-100 text-lg font-medium rounded-full shadow-[0_10px_30px_-12px_rgb(15_23_42/0.2)] hover:bg-white dark:hover:bg-white/15 transition-colors"
             >
               See How It Works
             </Link>
@@ -61,7 +64,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="features" className="py-20 px-4 bg-neutral-50 dark:bg-neutral-900/50">
+      <section id="features" className="py-20 px-4">
         <div className="max-w-7xl mx-auto">
           <h2 className="text-3xl font-bold text-center text-neutral-900 dark:text-neutral-50 mb-12">
             What Your AI Employee Does
@@ -84,8 +87,8 @@ export default async function HomePage() {
                 description: 'We handle deployment, monitoring, improvements, and security — you just see results.',
               },
             ].map((feature) => (
-              <div key={feature.title} className="p-6 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
-                <div className="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center mb-4">
+              <div key={feature.title} className="p-7 rounded-[1.75rem] bg-white/75 dark:bg-neutral-900/60 backdrop-blur-xl shadow-[0_1px_2px_rgb(15_23_42/0.04),0_10px_30px_-12px_rgb(15_23_42/0.14)]">
+                <div className="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-2xl flex items-center justify-center mb-4">
                   {feature.icon === 'cpu' && (
                     <svg className="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
@@ -110,7 +113,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <footer className="border-t border-neutral-200 dark:border-neutral-800 py-12 px-4">
+      <footer className="py-12 px-4">
         <div className="max-w-7xl mx-auto text-center text-neutral-500 dark:text-neutral-400 text-sm">
           <p>AI Workforce Platform — Built for Australian SMEs</p>
         </div>

@@ -366,7 +366,8 @@ export default function DemoPage() {
   }, [])
 
   return (
-    <main className="bg-white text-neutral-900">
+    <main className="liquid-light text-neutral-900">
+      {/* Light-only slides on the site's light background (the presentation is written for light colours). */}
       {/* Floating nav dots */}
       <nav className="fixed right-6 top-1/2 -translate-y-1/2 z-50 hidden lg:flex flex-col gap-3">
         {sections.map((s, i) => (

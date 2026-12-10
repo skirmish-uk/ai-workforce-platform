@@ -1067,7 +1067,8 @@ class AgentRun {
     }
     // Agent definitions, run outputs and suggestions originate partly from external content: data, not instructions.
     if (WORKFORCE_READ_TOOLS.has(name) && !isError) {
-      const wrapped = wrapUntrusted(`platform:${name}`, outcome.output)
+      // An agent inspection is the manager's main evidence: more room than other tool results.
+      const wrapped = wrapUntrusted(`platform:${name}`, outcome.output, name === 'platform__inspect_agent' ? 24_000 : undefined)
       if (wrapped.signals.length) this.injectionSignals.push({ source: `platform:${name}`, signals: wrapped.signals })
       return { text: wrapped.text, isError: false }
     }

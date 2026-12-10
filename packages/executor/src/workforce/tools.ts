@@ -297,20 +297,26 @@ async function inspectAgent(agentId: string, tenantId: string): Promise<Workforc
       qualitySignals: r.data.qualitySignals,
       output: r.data.status === 'completed' ? redactString(str(r.data.output), 600) : undefined,
     }))
+  // Test cases by name only (a revision appends cases; it never needs the old ones' fixtures).
+  const caseNames = (cases: unknown) => (Array.isArray(cases) ? cases : []).map((c) => ({ name: (c as { name?: string }).name, category: (c as { category?: string }).category }))
+  const evalResults = (evaluation?.results ?? {}) as { cases?: Array<{ name?: string; passed?: boolean; failures?: string[] }> }
+  // The evidence comes first and the definition last: the result is capped, and with a long
+  // definition first the rejection reasons were cut off, so the manager couldn't see why staff
+  // rejected Jordan's drafts and asked a person instead of fixing it (11 Dec).
   return {
     status: 'completed',
     output: {
       agent: { id: agentId, status: row.status, version: row.version },
-      builtInTools: await builtInTools(resolveAgentContract(row).contract, row.config),
-      definition: { ...spec, evaluationCaseCount: spec.evaluationCases.length, evaluationCases: undefined },
-      playbooks: skills.map((s) => ({ id: s.id, name: s.name, version: s.version, purpose: s.purpose, instructions: s.instructions, requiredTools: s.requiredTools, evaluationCases: s.evaluationCases })),
-      agentEvaluationCases: spec.evaluationCases,
       metrics7d: summarizeMetrics(metrics),
-      problemRuns: problems,
       rejectedApprovals: rejected,
+      problemRuns: problems,
       improvementSuggestions: suggestions.map((s) => ({ at: s.createdAt, ...((s.newData ?? {}) as Record<string, unknown>) })),
       revisions,
-      latestEvaluation: evaluation,
+      latestEvaluation: evaluation ? { id: evaluation.id, score: evaluation.score, passed: evaluation.passed, failedCases: (evalResults.cases ?? []).filter((c) => !c.passed).map((c) => ({ name: c.name, failures: c.failures })) } : null,
+      definition: { ...spec, evaluationCaseCount: spec.evaluationCases.length, evaluationCases: undefined },
+      playbooks: skills.map((s) => ({ id: s.id, name: s.name, version: s.version, purpose: s.purpose, instructions: s.instructions, requiredTools: s.requiredTools, evaluationCases: caseNames(s.evaluationCases) })),
+      agentEvaluationCases: caseNames(spec.evaluationCases),
+      builtInTools: await builtInTools(resolveAgentContract(row).contract, row.config),
     },
   }
 }

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { Search, FileText, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
-import { Button, Badge } from '@ai-workforce/ui'
+import { Button } from '@ai-workforce/ui'
 import { formatDate } from '@ai-workforce/ui'
 import { friendlyType } from './shared'
 

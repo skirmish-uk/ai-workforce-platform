@@ -9,7 +9,7 @@ import { AgentPicker, useAgents } from '../shared'
 
 type Result = { file: File; status: 'pending' | 'uploading' | 'success' | 'error'; message?: string; id?: string }
 
-const ACCEPT = '.txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json'
+const ACCEPT = '.pdf,.docx,.txt,.md,.markdown,.csv,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/json'
 const field = 'w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500'
 
 export default function KnowledgeUploadPage() {
@@ -96,7 +96,7 @@ export default function KnowledgeUploadPage() {
                 <input ref={input} type="file" multiple accept={ACCEPT} onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} className="sr-only" id="file-upload" />
                 <Upload className="w-12 h-12 text-neutral-400 mx-auto mb-4" aria-hidden="true" />
                 <p className="text-neutral-700 dark:text-neutral-300 mb-1">Drag files here, or choose them</p>
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">Text files: .txt, .md, .csv, .json (up to 10 MB each). For a PDF or Word file, copy its text into &quot;Write or paste&quot;.</p>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">PDF, Word (.docx) or text files (.txt, .md, .csv), up to 10 MB each. The text is read out of the file; pictures are left out.</p>
                 <Button type="button" variant="outline" onClick={() => input.current?.click()} className="mt-4">Choose files</Button>
               </div>
 

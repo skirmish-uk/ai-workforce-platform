@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
       const read = await readUploadedText(file)
       if ('error' in read) return NextResponse.json({ error: read.error }, { status: 400 })
       content = read.text
+      contentType = read.contentType
       const givenTitle = formData.get('title')
       title = (typeof givenTitle === 'string' && givenTitle.trim() && givenTitle !== file.name ? givenTitle.trim() : titleFromFileName(file.name)).slice(0, 200)
       const agentField = formData.get('agents')
@@ -110,7 +111,6 @@ export async function POST(request: NextRequest) {
         agents = choice.data
       }
       metadata = { source: 'upload', fileName: file.name, fileSize: file.size }
-      contentType = /\.(md|markdown)$/i.test(file.name) ? 'text/markdown' : file.type || 'text/plain'
     }
 
     const document = await prisma.knowledgeDocument.create({

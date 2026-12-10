@@ -89,6 +89,8 @@ export function DocumentText({ text }: { text: string }) {
 }
 
 export function friendlyType(contentType: string): string {
+  if (contentType === 'application/pdf') return 'PDF'
+  if (contentType.includes('wordprocessingml')) return 'Word document'
   if (contentType.includes('markdown')) return 'Text document'
   if (contentType.includes('csv')) return 'Spreadsheet (CSV)'
   if (contentType.includes('json')) return 'Data (JSON)'

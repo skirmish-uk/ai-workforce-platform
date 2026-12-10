@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Hand, RotateCcw } from 'lucide-react'
 import { Badge, Button, formatDateTime } from '@ai-workforce/ui'
+import { invalidateCached } from '../../../lib/use-cached'
 
 interface Handover {
   id: string
@@ -92,6 +93,7 @@ function HandoverCard({ handover: h, onChanged }: { handover: Handover; onChange
       const res = await fetch(`/api/handovers/${h.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, note }) })
       const body = await res.json()
       if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
+      invalidateCached('/api/impact')
       onChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')

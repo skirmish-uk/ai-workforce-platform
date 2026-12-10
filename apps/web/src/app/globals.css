@@ -114,3 +114,75 @@
 .animate-pulse-glow {
   animation: pulse-glow 2s ease-in-out infinite;
 }
+/*
+ * "Liquid" look for the signed-in app (DashboardNav adds .liquid): surfaces float on a soft
+ * tinted background as rounded, borderless, slightly frosted tiles with a gentle shadow; buttons
+ * and tabs are pills. Text fields keep a faint edge so it's always clear where to type.
+ * Written against the classes the pages already use, so every page gets it without edits.
+ */
+.liquid {
+  --liquid-surface: rgb(255 255 255 / 0.74);
+  --liquid-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -12px rgb(15 23 42 / 0.14);
+  --liquid-divider: rgb(15 23 42 / 0.05);
+  --liquid-field: rgb(255 255 255 / 0.9);
+  --liquid-field-edge: rgb(15 23 42 / 0.10);
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(14 165 233 / 0.13), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, rgb(244 114 182 / 0.10), transparent 60%),
+    radial-gradient(60rem 40rem at 50% 110%, rgb(45 212 191 / 0.10), transparent 60%),
+    #f6f7fb;
+  background-attachment: fixed;
+}
+.dark .liquid {
+  --liquid-surface: rgb(30 32 40 / 0.62);
+  --liquid-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --liquid-divider: rgb(255 255 255 / 0.06);
+  --liquid-field: rgb(255 255 255 / 0.06);
+  --liquid-field-edge: rgb(255 255 255 / 0.14);
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(14 165 233 / 0.16), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, rgb(244 114 182 / 0.09), transparent 60%),
+    radial-gradient(60rem 40rem at 50% 110%, rgb(45 212 191 / 0.08), transparent 60%),
+    #0b0d12;
+  background-attachment: fixed;
+}
+
+
+/* Panels and cards: no outline, big soft corners, a shadow instead. */
+.liquid :is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"])[class~="border"]:not(input, textarea, select, button, a, label),
+.liquid :is([class~="rounded-xl"], [class~="rounded-2xl"])[class~="border-2"]:not(input, textarea, select, button, a, label) {
+  border-color: transparent !important;
+  border-radius: 1.75rem;
+  box-shadow: var(--liquid-shadow);
+}
+/* White panels become frosted glass over the background. */
+.liquid :is([class~="rounded-xl"], [class~="rounded-2xl"])[class~="bg-white"]:not(input, textarea, select, button, a) {
+  background-color: var(--liquid-surface) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+/* Lines between rows and sections: barely there. */
+.liquid main :is([class~="border-b"], [class~="border-t"]):not(input, textarea, select) { border-color: var(--liquid-divider) !important; }
+.liquid main [class*="divide-"] > * + * { border-color: var(--liquid-divider) !important; }
+.liquid main thead[class*="bg-neutral-50"], .liquid main thead[class*="bg-neutral-"] { background: transparent !important; }
+
+/* Pills: buttons, tabs and toggles. */
+.liquid :is(button, a)[class~="rounded-lg"],
+.liquid :is(button, a)[class~="rounded-md"],
+.liquid :is(button, a)[class~="rounded-xl"] { border-radius: 9999px; }
+.liquid :is(button, a):is([class~="border"], [class~="border-2"]):not([role="switch"]) {
+  border-color: transparent !important;
+  box-shadow: var(--liquid-shadow);
+}
+/* Outlined buttons (no fill of their own) get a soft fill instead of the outline. */
+.liquid :is(button, a):is([class~="border"], [class~="border-2"]):not([role="switch"]):not([class*="bg-"]),
+.liquid :is(button, a)[class~="bg-transparent"]:is([class~="border"], [class~="border-2"]) {
+  background-color: var(--liquid-surface);
+}
+
+/* Text fields keep a faint edge and a soft fill. */
+.liquid main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  border-color: var(--liquid-field-edge) !important;
+  background-color: var(--liquid-field);
+  border-radius: 1.1rem;
+}

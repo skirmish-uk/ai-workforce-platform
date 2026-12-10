@@ -1,20 +1,15 @@
 'use client'
 
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
+import { useCached } from '../../../lib/use-cached'
+import { TEAM_URL } from '../TeamCards'
 
 export interface AgentOption { id: string; name: string; role: string }
 
 /** The business's agents, for choosing who uses a document. */
 export function useAgents(): { agents: AgentOption[]; loading: boolean } {
-  const [agents, setAgents] = useState<AgentOption[]>([])
-  const [loading, setLoading] = useState(true)
-  useEffect(() => {
-    fetch('/api/agents?pageSize=100')
-      .then((r) => (r.ok ? r.json() : { data: [] }))
-      .then((d: { data?: Array<AgentOption & { status: string }> }) => setAgents((d.data ?? []).filter((a) => a.status !== 'ARCHIVED').sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => setAgents([]))
-      .finally(() => setLoading(false))
-  }, [])
+  const { data, loading } = useCached<{ data?: Array<AgentOption & { status: string }> }>(TEAM_URL)
+  const agents = (data?.data ?? []).filter((a) => a.status !== 'ARCHIVED').sort((a, b) => a.name.localeCompare(b.name))
   return { agents, loading }
 }
 

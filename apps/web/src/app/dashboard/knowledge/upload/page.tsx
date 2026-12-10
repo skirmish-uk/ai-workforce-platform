@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, CheckCircle2, FileText, Loader2, PenLine, Upload, X, XCircle } from 'lucide-react'
 import { Button, Card, CardContent } from '@ai-workforce/ui'
 import { AgentPicker, useAgents } from '../shared'
+import { useViewMode } from '../../view-mode'
+import { invalidateCached } from '../../../../lib/use-cached'
 
 type Result = { file: File; status: 'pending' | 'uploading' | 'success' | 'error'; message?: string; id?: string }
 
@@ -15,6 +17,7 @@ const field = 'w-full px-3 py-2 border border-neutral-300 dark:border-neutral-60
 export default function KnowledgeUploadPage() {
   const router = useRouter()
   const { agents } = useAgents()
+  const { advanced } = useViewMode()
   const [mode, setMode] = useState<'files' | 'write'>('files')
   const [chosen, setChosen] = useState<'all' | string[]>('all')
   const [results, setResults] = useState<Result[]>([])
@@ -42,6 +45,7 @@ export default function KnowledgeUploadPage() {
       try {
         const res = await fetch('/api/knowledge', { method: 'POST', body: form })
         const body = await res.json().catch(() => ({}))
+        if (res.ok) invalidateCached('/api/knowledge')
         setResults((prev) => prev.map((r, k) => (k === i ? (res.ok ? { ...r, status: 'success', id: body.id } : { ...r, status: 'error', message: body.error ?? 'Upload failed' }) : r)))
       } catch {
         setResults((prev) => prev.map((r, k) => (k === i ? { ...r, status: 'error', message: 'Upload failed: check your connection' } : r)))
@@ -57,6 +61,7 @@ export default function KnowledgeUploadPage() {
       const res = await fetch('/api/knowledge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, content, agents: chosen }) })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) { setError(body.error ?? 'Could not save'); return }
+      invalidateCached('/api/knowledge')
       router.push(`/dashboard/knowledge/${body.id}`)
     } finally {
       setSaving(false)
@@ -69,7 +74,7 @@ export default function KnowledgeUploadPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
-        <Link href="/dashboard/knowledge" aria-label="Back to the Knowledge Base" className="p-2 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">
+        <Link href="/dashboard/knowledge" aria-label="Back to Business information" className="p-2 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
@@ -122,7 +127,7 @@ export default function KnowledgeUploadPage() {
                 </ul>
               )}
 
-              <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={uploading} />
+              {advanced && <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={uploading} />}
 
               <div className="flex flex-wrap justify-end gap-3">
                 {results.some((r) => r.status === 'success') && <Button variant="outline" onClick={() => router.push('/dashboard/knowledge')}>Done</Button>}
@@ -142,7 +147,7 @@ export default function KnowledgeUploadPage() {
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">Write it as you&apos;d explain it to a new staff member. Start a line with ## for a heading and - for a bullet point.</p>
                 <textarea id="new-content" value={content} onChange={(e) => setContent(e.target.value)} rows={16} placeholder={'## Christmas opening hours\nWe close at 1pm on Christmas Eve and reopen on 2 January.\n- Emergencies: call (02) 5550 0100 and leave a message.'} className={`${field} font-mono leading-relaxed`} />
               </div>
-              <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={saving} />
+              {advanced && <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={saving} />}
               {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex justify-end">
                 <Button onClick={saveWritten} isLoading={saving} disabled={!title.trim() || !content.trim() || (chosen !== 'all' && !chosen.length)}>Save document</Button>

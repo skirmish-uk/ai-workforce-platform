@@ -6,6 +6,9 @@ import { useParams } from 'next/navigation'
 import { ArrowLeft, CheckCircle2, CircleDashed, Loader2, MessageSquare, Mic, Play, Send, X, XCircle } from 'lucide-react'
 import { Badge, Button, formatDateTime } from '@ai-workforce/ui'
 import { VoicePanel } from './VoicePanel'
+import { useViewMode } from '../../view-mode'
+import { FetchError, peekCached, storeCached, useCached } from '../../../../lib/use-cached'
+import { Loading, Skeleton } from '../../../../components/Skeleton'
 import { VoiceClone } from './VoiceClone'
 import { agentStatus } from '../../../../lib/agent-status'
 
@@ -345,6 +348,7 @@ function ConversationView({ conversation, agentId, agentName, openRun, onToggleR
   replying: boolean
 }) {
   const [reply, setReply] = useState('')
+  const { advanced } = useViewMode()
   const firstName = agentName.split(' ')[0]
   const canReply = conversation.kind === 'text' && conversation.recorded
   const send = async (e: React.FormEvent) => {
@@ -358,7 +362,7 @@ function ConversationView({ conversation, agentId, agentName, openRun, onToggleR
         {conversation.kind === 'voice' ? <Mic className="w-4 h-4 text-neutral-500" aria-hidden="true" /> : <MessageSquare className="w-4 h-4 text-neutral-500" aria-hidden="true" />}
         <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{conversation.kind === 'voice' ? 'Voice call' : 'Conversation'}</span>
         <span className="text-sm text-neutral-500">{formatDateTime(conversation.startedAt)}</span>
-        <span className="text-sm text-neutral-500">{conversation.runs.length} {conversation.runs.length === 1 ? 'exchange' : 'exchanges'} · {money(conversation.costUsd)}</span>
+        {advanced && <span className="text-sm text-neutral-500">{conversation.runs.length} {conversation.runs.length === 1 ? 'exchange' : 'exchanges'} · {money(conversation.costUsd)}</span>}
       </div>
 
       <ol className="space-y-4">
@@ -379,14 +383,16 @@ function ConversationView({ conversation, agentId, agentName, openRun, onToggleR
                 {run.approval && <ProposedAction approval={run.approval} />}
                 <div className="flex flex-wrap items-center gap-2 pl-1">
                   {run.status !== 'completed' && <Badge variant={s.variant} size="sm">{s.label}</Badge>}
-                  {run.dryRun && <Badge variant="outline" size="sm">Test run</Badge>}
+                  {advanced && run.dryRun && <Badge variant="outline" size="sm">Test run</Badge>}
                   <span className="text-xs text-neutral-500">{formatDateTime(run.at)}</span>
-                  <button onClick={() => onToggleRun(run.runId)} aria-expanded={open} className="text-xs text-primary-700 dark:text-primary-300 hover:underline">
-                    {open ? 'Hide details' : 'How it got there'}
-                  </button>
+                  {advanced && (
+                    <button onClick={() => onToggleRun(run.runId)} aria-expanded={open} className="text-xs text-primary-700 dark:text-primary-300 hover:underline">
+                      {open ? 'Hide details' : 'How it got there'}
+                    </button>
+                  )}
                 </div>
               </div>
-              {open && (
+              {open && advanced && (
                 <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-4">
                   <RunTrace run={run} agentId={agentId} focus={focusRun === run.runId || open} />
                 </div>
@@ -433,16 +439,21 @@ function ConversationView({ conversation, agentId, agentName, openRun, onToggleR
 const CONVERSATIONS_REFRESH_MS = 10_000
 
 export default function AgentPage() {
+  const { advanced } = useViewMode()
   const { id } = useParams<{ id: string }>()
-  const [agent, setAgent] = useState<AgentDetail | null>(null)
-  const [conversations, setConversations] = useState<Conversation[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
+  // Cached per tab: reopening an agent shows it and its conversations at once, then refreshes.
+  const { data: cachedAgent, error: agentError } = useCached<AgentDetail>(`/api/agents/${id}`)
+  const agent = cachedAgent ?? null
+  const conversationsUrl = `/api/agents/${id}/runs?view=conversations&limit=25`
+  const [conversations, setConversations] = useState<Conversation[]>(() => peekCached<{ data?: Conversation[] }>(conversationsUrl)?.data ?? [])
+  const [conversationsLoaded, setConversationsLoaded] = useState(() => peekCached(conversationsUrl) !== undefined)
+  const [selected, setSelected] = useState<string | null>(() => conversations[0]?.id ?? null)
   const [openRun, setOpenRun] = useState<string | null>(null)
   const [task, setTask] = useState('')
   /** The run in progress, which conversation it belongs to (null: a new one) and what was asked. */
   const [running, setRunning] = useState<{ jobId: string; state: string; conversationId: string; message: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notFound, setNotFound] = useState(false)
+  const notFound = agentError instanceof FetchError && (agentError.status === 404 || agentError.status === 403)
   /** A conversation id, or "all", waiting for the person to confirm its removal from the list. */
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
@@ -476,9 +487,12 @@ export default function AgentPage() {
   /** Loads the conversation list; `select` picks a conversation by id, or the one holding a run id. */
   const lastList = useRef('')
   const loadConversations = useCallback(async (select?: { runId?: string; conversationId?: string }) => {
-    const res = await fetch(`/api/agents/${id}/runs?view=conversations&limit=25`)
-    if (!res.ok) return
+    // Leaving the page or a dropped connection cancels the request: keep what's on screen.
+    const res = await fetch(`/api/agents/${id}/runs?view=conversations&limit=25`).catch(() => null)
+    if (!res?.ok) return
     const body = await res.json()
+    storeCached(`/api/agents/${id}/runs?view=conversations&limit=25`, body)
+    setConversationsLoaded(true)
     let rows: Conversation[] = body.data ?? []
     // A background refresh that found nothing new changes nothing on screen.
     const fingerprint = JSON.stringify(rows)
@@ -525,10 +539,6 @@ export default function AgentPage() {
 
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('run')
-    fetch(`/api/agents/${id}`).then(async (res) => {
-      if (res.status === 404 || res.status === 403) { setNotFound(true); return }
-      if (res.ok) setAgent(await res.json())
-    })
     loadConversations(fromUrl ? { runId: fromUrl } : undefined)
     return () => { if (pollRef.current) clearTimeout(pollRef.current) }
   }, [id, loadConversations])
@@ -591,9 +601,26 @@ export default function AgentPage() {
   if (notFound) {
     return (
       <div className="space-y-4">
-        <Link href="/dashboard/agents" className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-primary-600"><ArrowLeft className="w-4 h-4" />Agents</Link>
+        <Link href="/dashboard/agents" className="inline-flex items-center gap-1.5 text-base text-neutral-600 dark:text-neutral-400 hover:text-primary-600"><ArrowLeft className="w-5 h-5" />{advanced ? 'Agents' : 'Your team'}</Link>
         <p className="text-neutral-700 dark:text-neutral-300">This agent doesn’t exist or you don’t have access to it.</p>
       </div>
+    )
+  }
+
+  // First visit only (after that the cached agent shows at once): the page's shape, greyed out.
+  if (!agent) {
+    if (agentError) return <p className="text-neutral-700 dark:text-neutral-300">This page couldn&apos;t be loaded. Check your connection and refresh.</p>
+    return (
+      <Loading label="Loading" className="space-y-6">
+        <Skeleton className="h-5 w-28" />
+        <div className="space-y-3"><Skeleton className="h-9 w-48" /><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-full max-w-xl" /></div>
+        <div className="rounded-[1.75rem] bg-white/60 dark:bg-white/5 p-6 flex flex-col items-center gap-5">
+          <Skeleton className="h-5 w-40 self-start" />
+          <Skeleton className="h-28 w-28 rounded-full" />
+          <Skeleton className="h-14 w-48 rounded-full" />
+        </div>
+        <Skeleton className="h-40 rounded-[1.75rem]" />
+      </Loading>
     )
   }
 
@@ -611,15 +638,15 @@ export default function AgentPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/dashboard/agents" className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-primary-600"><ArrowLeft className="w-4 h-4" />Agents</Link>
+      <Link href="/dashboard/agents" className="inline-flex items-center gap-1.5 text-base text-neutral-600 dark:text-neutral-400 hover:text-primary-600"><ArrowLeft className="w-5 h-5" />{advanced ? 'Agents' : 'Your team'}</Link>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{agent?.name ?? 'Loading…'}</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-1">{agent?.role}</p>
-          {agent?.mission && <p className="text-sm text-neutral-500 mt-2 max-w-2xl">{agent.mission}</p>}
+          <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50">{agent ? (advanced ? agent.name : firstName) : 'Loading…'}</h1>
+          <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-1">{agent ? (advanced ? agent.role : agent.name.split(/\s+[-–]\s+/)[1] ?? agent.role) : ''}</p>
+          {agent?.mission && <p className="text-base text-neutral-600 dark:text-neutral-400 mt-2 max-w-2xl">{agent.mission}</p>}
         </div>
-        {agent && (
+        {agent && advanced && (
           <div className="flex flex-wrap gap-2">
             <Badge variant={agentStatus(agent.status).variant}>{agentStatus(agent.status).label}</Badge>
             <Badge variant="info">{(contract?.autonomyStage ?? 'approval_gated').replace(/_/g, ' ')}</Badge>
@@ -630,9 +657,9 @@ export default function AgentPage() {
 
       {/* Voice agents: the conversation sits at the top, so replies never need scrolling to. */}
       {agent?.config?.voice?.enabled && <VoicePanel agentId={id} agentName={agent.name} onShowRun={showRun} onTurnDone={() => void loadConversations()} />}
-      {agent?.config?.voice?.enabled && <VoiceClone agentId={id} agentName={agent.name} />}
+      {advanced && agent?.config?.voice?.enabled && <VoiceClone agentId={id} agentName={agent.name} />}
 
-      {agent && (
+      {agent && advanced && (
         <div className="grid gap-4 md:grid-cols-2">
           <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4">
             <h2 className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">Can work with</h2>
@@ -652,30 +679,30 @@ export default function AgentPage() {
       )}
 
       <form onSubmit={start} className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-3">
-        <label htmlFor="task" className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">Give {firstName} a task</label>
+        <label htmlFor="task" className="block text-lg font-semibold text-neutral-900 dark:text-neutral-100">{advanced ? `Give ${firstName} a task` : `Send ${firstName} a message`}</label>
         <textarea
           id="task"
           value={task}
           onChange={(e) => setTask(e.target.value)}
           rows={3}
-          placeholder="e.g. A new lead came in: Priya Shah, priya@example.com, interested in a website refresh. Follow up."
-          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          placeholder={`Type here, the way you'd ask a colleague. For example: "Margaret Wilson rang about her loose denture. Can you book her in this week?"`}
+          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-base text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={!task.trim() || running !== null}>
             {newConversationRunning ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Play className="w-4 h-4 mr-2" />}
-            {newConversationRunning ? 'Working…' : 'Start'}
+            {newConversationRunning ? 'Working…' : advanced ? 'Start' : 'Send'}
           </Button>
-          {running && <span className="text-sm text-neutral-500">{running.state === 'active' ? 'The agent is working on it.' : 'Queued. Is the worker process running?'}</span>}
+          {running && <span className="text-sm text-neutral-500">{running.state === 'active' ? `${firstName} is working on it.` : advanced ? 'Queued. Is the worker process running?' : 'Starting…'}</span>}
         </div>
         {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
-        <p className="text-xs text-neutral-500">Starts a new conversation; reply to it below to follow up. Anything that contacts people or changes records waits for your approval first.</p>
+        <p className="text-sm text-neutral-500">{advanced ? 'Starts a new conversation; reply to it below to follow up. ' : ''}Anything that contacts people or changes records waits for your OK first.</p>
       </form>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <section className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-neutral-200 dark:border-neutral-800">
-            <h2 className="text-xs font-medium uppercase tracking-wider text-neutral-500">Conversations</h2>
+            <h2 className="text-xs font-medium uppercase tracking-wider text-neutral-500">{advanced ? 'Conversations' : 'Past conversations'}</h2>
             {conversations.length > 0 && (confirmRemove === 'all' ? (
               <span className="flex items-center gap-2 text-xs">
                 <span className="text-neutral-600 dark:text-neutral-300">Remove all from this list?</span>
@@ -690,8 +717,12 @@ export default function AgentPage() {
           {newConversationRunning && (
             <p className="px-4 py-3 text-sm text-neutral-500 flex items-center gap-2 border-b border-neutral-100 dark:border-neutral-800"><Loader2 className="w-4 h-4 animate-spin shrink-0" /><span className="line-clamp-2">{running?.message}</span></p>
           )}
-          {conversations.length === 0 && !newConversationRunning ? (
-            <p className="px-4 py-6 text-sm text-neutral-500 flex items-center gap-2"><CircleDashed className="w-4 h-4" />No conversations yet. Give it a task above.</p>
+          {!conversationsLoaded ? (
+            <Loading label="Loading conversations" className="px-4 py-4 space-y-4">
+              {[0, 1, 2].map((i) => <div key={i} className="space-y-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-full" /></div>)}
+            </Loading>
+          ) : conversations.length === 0 && !newConversationRunning ? (
+            <p className="px-4 py-6 text-sm text-neutral-500 flex items-center gap-2"><CircleDashed className="w-4 h-4" />No conversations yet. Send a message above.</p>
           ) : (
             <ul className="divide-y divide-neutral-100 dark:divide-neutral-800 max-h-[32rem] overflow-auto">
               {conversations.map((c) => {
@@ -709,7 +740,7 @@ export default function AgentPage() {
                           {c.kind === 'voice' ? <Mic className="w-3.5 h-3.5 text-neutral-500 shrink-0" aria-label="Voice call" /> : <MessageSquare className="w-3.5 h-3.5 text-neutral-500 shrink-0" aria-label="Typed" />}
                           <Badge variant={s.variant} size="sm">{s.label}</Badge>
                         </span>
-                        <span className="text-xs text-neutral-500 tabular-nums">{money(c.costUsd)}</span>
+                        {advanced && <span className="text-xs text-neutral-500 tabular-nums">{money(c.costUsd)}</span>}
                       </div>
                       <p className="text-sm text-neutral-800 dark:text-neutral-200 mt-1 line-clamp-2">{c.title}</p>
                       <p className="text-xs text-neutral-500 mt-0.5">{formatDateTime(c.lastAt)} · {c.runs.length} {c.runs.length === 1 ? 'exchange' : 'exchanges'}</p>
@@ -751,7 +782,7 @@ export default function AgentPage() {
               replying={running !== null}
             />
           ) : (
-            <p className="text-sm text-neutral-500">Select a conversation to read it and see how the agent answered.</p>
+            <p className="text-sm text-neutral-500">{advanced ? 'Select a conversation to read it and see how the agent answered.' : 'Choose a past conversation to read it.'}</p>
           )}
         </section>
       </div>

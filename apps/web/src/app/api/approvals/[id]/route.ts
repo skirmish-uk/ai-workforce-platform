@@ -5,6 +5,7 @@ import { ApprovalError, decideApproval } from '@ai-workforce/executor'
 import { enqueueApprovalExecution } from '@ai-workforce/queue'
 import { UserRole } from '@prisma/client'
 import { z } from 'zod'
+import { clearImpactCache } from '../../../../lib/impact-cache'
 
 const decisionSchema = z.object({
   decision: z.enum(['approve', 'reject']),
@@ -53,6 +54,7 @@ export async function POST(
     if (result.status === 'APPROVED') {
       await enqueueApprovalExecution({ approvalId: id })
     }
+    clearImpactCache()
     return NextResponse.json({ approvalId: id, status: result.status, queuedExecution: result.status === 'APPROVED', ...(result.lesson ? { lesson: result.lesson } : {}) })
   } catch (error) {
     if (error instanceof ApprovalError) {

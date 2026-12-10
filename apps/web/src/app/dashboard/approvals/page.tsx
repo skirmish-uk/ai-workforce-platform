@@ -1,10 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Clock, ShieldAlert, XCircle } from 'lucide-react'
 import { Badge, Button, formatDateTime } from '@ai-workforce/ui'
 import { HandoverInbox } from './HandoverInbox'
+import { useViewMode } from '../view-mode'
+import { invalidateCached, useCached } from '../../../lib/use-cached'
+import { Loading, Skeleton } from '../../../components/Skeleton'
 
 interface ApprovalSummary {
   action: string
@@ -121,6 +124,7 @@ function Material({ material }: { material: unknown }) {
 
 function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: (lesson?: { agentName: string }) => void }) {
   const [reason, setReason] = useState('')
+  const { advanced } = useViewMode()
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const s = approval.summary
@@ -143,6 +147,8 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
+      // The menu count and Home's "waiting for you" change too.
+      invalidateCached('/api/impact')
       onDecided(body.lesson)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
@@ -162,8 +168,8 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {approval.sandbox && <Badge variant="info">Sandbox: nothing real is sent</Badge>}
-          <Badge variant={risk.variant}>{risk.label}</Badge>
+          {approval.sandbox && <Badge variant="info">{advanced ? 'Sandbox: nothing real is sent' : 'Practice: nothing is really sent'}</Badge>}
+          {advanced && <Badge variant={risk.variant}>{risk.label}</Badge>}
           {!pending && <Badge variant={STATUS_VARIANT[approval.status] ?? 'default'}>{approval.status.replace(/_/g, ' ').toLowerCase()}</Badge>}
         </div>
       </header>
@@ -178,20 +184,20 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
       {s?.material !== undefined && (
         <section>
           <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-2">
-            {isRevision ? 'What this change adds' : 'Exactly what will run'}
+            {isRevision ? 'What this change adds' : advanced ? 'Exactly what will run' : 'What will happen'}
           </h3>
           <Material material={s.material} />
         </section>
       )}
 
-      {s?.rationale && (
+      {advanced && s?.rationale && (
         <section>
           <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1">{isRevision ? 'Why it was proposed' : 'The agent’s reasoning'}</h3>
           <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">{s.rationale}</p>
         </section>
       )}
 
-      <p className="text-xs text-neutral-500">
+      {advanced && <p className="text-xs text-neutral-500">
         Why it needs you: {s?.policyReason ?? approval.level}
         {approval.runId && approval.agentId && !isRevision && (
           <> · <Link className="underline hover:text-primary-600" href={`/dashboard/agents/${approval.agentId}?run=${encodeURIComponent(approval.runId)}`}>View the run</Link></>
@@ -199,29 +205,29 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
         {approval.revisionId && (
           <> · <Link className="underline hover:text-primary-600" href={`/dashboard/improvements#${approval.revisionId}`}>View the proposed change</Link></>
         )}
-      </p>
+      </p>}
 
       {pending ? (
         <div className="space-y-3 border-t border-neutral-200 dark:border-neutral-800 pt-4">
-          <label htmlFor={`reason-${approval.id}`} className="block text-sm text-neutral-600 dark:text-neutral-400">Note for the record (optional)</label>
+          <label htmlFor={`reason-${approval.id}`} className="block text-sm text-neutral-600 dark:text-neutral-400">{advanced ? 'Note for the record (optional)' : 'If you say no, tell them why (optional). They will remember it next time.'}</label>
           <input
             id={`reason-${approval.id}`}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={1000}
-            placeholder="e.g. Checked the price with the account manager"
+            placeholder={advanced ? 'e.g. Checked the fee with the practice manager' : 'e.g. Please offer a morning time instead'}
             className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
           {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
           <div className="flex flex-wrap gap-3">
             <Button onClick={() => decide('approve')} isLoading={busy === 'approve'} disabled={busy !== null}>
-              <CheckCircle2 className="w-4 h-4 mr-2" />{isRevision ? 'Approve change' : 'Approve and run'}
+              <CheckCircle2 className="w-4 h-4 mr-2" />{isRevision ? 'Approve change' : advanced ? 'Approve and run' : 'Yes, go ahead'}
             </Button>
             <Button variant="outline" onClick={() => decide('reject')} isLoading={busy === 'reject'} disabled={busy !== null}>
-              <XCircle className="w-4 h-4 mr-2" />Reject
+              <XCircle className="w-4 h-4 mr-2" />{advanced ? 'Reject' : 'No'}
             </Button>
           </div>
-          <p className="text-xs text-neutral-500">
+          <p className={advanced ? 'text-xs text-neutral-500' : 'hidden'}>
             {isRevision ? 'Approving puts this tested change live as a new version. You can roll it back from Improvements.' : 'Approving runs this exact action once. Nothing else is approved.'}
           </p>
         </div>
@@ -237,46 +243,28 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
 }
 
 export default function ApprovalsPage() {
+  const { advanced } = useViewMode()
   const [tab, setTab] = useState<'waiting' | 'history'>('waiting')
   /** Who learned from the last rejection, shown until the next decision. */
   const [lesson, setLesson] = useState<string | null>(null)
-  const [approvals, setApprovals] = useState<Approval[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setError(null)
-    try {
-      const res = await fetch(tab === 'waiting' ? '/api/approvals?status=PENDING' : '/api/approvals')
-      const body = await res.json()
-      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
-      const rows: Approval[] = body.data ?? []
-      setApprovals(tab === 'waiting' ? rows : rows.filter((a) => a.status !== 'PENDING'))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load approvals')
-    } finally {
-      setLoading(false)
-    }
-  }, [tab])
-
-  useEffect(() => {
-    setLoading(true)
-    load()
-    // Agents can ask for approval at any time; refresh while the page is open.
-    const timer = setInterval(load, 15_000)
-    return () => clearInterval(timer)
-  }, [load])
+  // Cached per tab: switching back shows the list at once. Agents can ask at any time, so it
+  // re-checks every 15 seconds while the page is open.
+  const { data, error: loadError, reload } = useCached<{ data?: Approval[] }>(tab === 'waiting' ? '/api/approvals?status=PENDING' : '/api/approvals', { refreshMs: 15_000 })
+  const approvals = data ? (data.data ?? []).filter((a) => tab === 'waiting' || a.status !== 'PENDING') : []
+  const loading = data === undefined && !loadError
+  const error = loadError && !data ? loadError.message : null
+  const load = useCallback(() => { invalidateCached('/api/approvals'); return reload() }, [reload])
 
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Approvals</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Actions your agents want to take that need a person to say yes first, and requests they handed to the team.</p>
+        <h1 className={advanced ? 'text-2xl font-bold text-neutral-900 dark:text-neutral-50' : 'text-3xl font-bold text-neutral-900 dark:text-neutral-50'}>{advanced ? 'Approvals' : 'Waiting for you'}</h1>
+        <p className={advanced ? 'text-neutral-600 dark:text-neutral-400 mt-1' : 'text-lg text-neutral-600 dark:text-neutral-400 mt-2'}>{advanced ? 'Actions your agents want to take that need a person to say yes first, and requests they handed to the team.' : 'Your team checks with you before sending anything or booking anyone in. Read each one and say yes or no.'}</p>
       </div>
 
       <HandoverInbox />
 
-      <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">Waiting for a yes</h2>
+      <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">{advanced ? 'Waiting for a yes' : 'Needs your OK'}</h2>
 
       <div className="flex gap-2" role="tablist" aria-label="Approvals">
         {(['waiting', 'history'] as const).map((t) => (
@@ -287,7 +275,7 @@ export default function ApprovalsPage() {
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-lg text-sm font-medium ${tab === t ? 'bg-primary-600 text-white' : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'}`}
           >
-            {t === 'waiting' ? 'Waiting for you' : 'Decided'}
+            {t === 'waiting' ? (advanced ? 'Waiting for you' : 'To do') : advanced ? 'Decided' : 'Done'}
           </button>
         ))}
       </div>
@@ -295,20 +283,27 @@ export default function ApprovalsPage() {
       {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
       {lesson && (
         <p className="text-sm rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-900/20 text-violet-900 dark:text-violet-200 px-4 py-3" role="status">
-          Rejected. Your reason is now a lesson for {lesson}, used from the next task on. <Link href="/dashboard/memory" className="underline">See what the team knows</Link>
+          {advanced ? <>Rejected. Your reason is now a lesson for {lesson}, used from the next task on. <Link href="/dashboard/memory" className="underline">See what the team knows</Link></> : <>Done. {lesson} will remember what you said next time.</>}
         </p>
       )}
 
       {loading ? (
-        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-8 text-center">
-          <div className="animate-spin w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full mx-auto" />
-        </div>
+        <Loading label="Loading what's waiting" className="space-y-4">
+          {[0, 1].map((i) => (
+            <div key={i} className="rounded-[1.75rem] bg-white/60 dark:bg-white/5 p-5 space-y-3">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-20 w-full" />
+              <div className="flex gap-3"><Skeleton className="h-10 w-36 rounded-full" /><Skeleton className="h-10 w-24 rounded-full" /></div>
+            </div>
+          ))}
+        </Loading>
       ) : approvals.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-10 text-center space-y-2">
           <Clock className="w-8 h-8 mx-auto text-neutral-400" aria-hidden="true" />
           <p className="font-medium text-neutral-900 dark:text-neutral-100">{tab === 'waiting' ? 'Nothing is waiting for you' : 'No decisions yet'}</p>
           <p className="text-sm text-neutral-500">
-            {tab === 'waiting' ? 'When an agent wants to send an email, book a meeting or change a record, the request appears here.' : 'Approved and rejected requests appear here.'}
+            {tab === 'waiting' ? 'When someone on your team wants to send an email, book an appointment or change a record, it appears here for your OK.' : 'Things you said yes or no to appear here.'}
           </p>
         </div>
       ) : (

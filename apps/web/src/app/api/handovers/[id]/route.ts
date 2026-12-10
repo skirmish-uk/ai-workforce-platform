@@ -5,6 +5,7 @@ import { prisma } from '@ai-workforce/db'
 import { canAccessTenant, hasPermission, redactString } from '@ai-workforce/domain'
 import { UserRole } from '@prisma/client'
 import { z } from 'zod'
+import { clearImpactCache } from '../../../../lib/impact-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         newData: { handoverId: id, runId: handover.runId, agentId: handover.agentId, note: note?.trim() || null },
       },
     })
+    clearImpactCache()
     return NextResponse.json(await prisma.handover.findUnique({ where: { id } }))
   } catch (error) {
     console.error('Error updating handover:', error)

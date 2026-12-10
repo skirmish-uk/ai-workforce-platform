@@ -1,12 +1,15 @@
 'use client'
 
-import { use, useCallback, useEffect, useState } from 'react'
+import { use, useState } from 'react'
+import { FetchError, invalidateCached, useCached } from '../../../../lib/use-cached'
+import { Loading, Skeleton } from '../../../../components/Skeleton'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { ArrowLeft, FileText, Pencil, Trash2, Users } from 'lucide-react'
 import { Button, Badge, formatDate } from '@ai-workforce/ui'
 import { AgentPicker, DocumentText, friendlyType, useAgents } from '../shared'
+import { useViewMode } from '../../view-mode'
 
 interface Doc {
   id: string
@@ -30,9 +33,10 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
   const canEdit = role === 'PLATFORM_ADMIN' || role === 'PLATFORM_OPERATOR' || role === 'CUSTOMER_ADMIN'
   const canDelete = role === 'PLATFORM_ADMIN' || role === 'PLATFORM_OPERATOR' || role === 'CUSTOMER_ADMIN'
   const { agents } = useAgents()
+  const { advanced } = useViewMode()
 
-  const [doc, setDoc] = useState<Doc | null>(null)
-  const [missing, setMissing] = useState(false)
+  const { data: doc, error: loadError } = useCached<Doc>(`/api/knowledge/${id}`)
+  const missing = loadError instanceof FetchError && (loadError.status === 404 || loadError.status === 403)
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -41,12 +45,6 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/knowledge/${id}`)
-    if (!res.ok) { setMissing(true); return }
-    setDoc(await res.json())
-  }, [id])
-  useEffect(() => { void load() }, [load])
 
   const startEditing = () => {
     if (!doc) return
@@ -68,7 +66,8 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
       if (!res.ok) { setError(body.error ?? 'Could not save'); return }
       setEditing(false)
       setNotice(body.contentChanged ? 'Saved. Every agent using it has the new version straight away.' : 'Saved.')
-      await load()
+      // This page, the list and the "used by" counts all change.
+      invalidateCached('/api/knowledge')
     } finally {
       setSaving(false)
     }
@@ -77,7 +76,7 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
   const remove = async () => {
     if (!doc || !window.confirm(`Delete "${doc.title}"? The agents will stop using it. This can't be undone.`)) return
     const res = await fetch(`/api/knowledge/${id}`, { method: 'DELETE' })
-    if (res.ok) router.push('/dashboard/knowledge')
+    if (res.ok) { invalidateCached('/api/knowledge'); router.push('/dashboard/knowledge') }
     else setError((await res.json().catch(() => ({}))).error ?? 'Could not delete')
   }
 
@@ -90,12 +89,22 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
     )
   }
   if (!doc) {
-    return <div className="p-8 text-center"><div className="animate-spin w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full mx-auto" /></div>
+    if (loadError) return <p className="max-w-3xl mx-auto text-neutral-700 dark:text-neutral-300">This document couldn&apos;t be loaded. Check your connection and refresh the page.</p>
+    return (
+      <Loading label="Loading the document" className="max-w-4xl mx-auto space-y-6">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-9 w-2/3" />
+        <div className="rounded-[1.75rem] bg-white/60 dark:bg-white/5 p-8 space-y-3">
+          <Skeleton className="h-6 w-1/2" />
+          {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className={`h-4 ${i % 3 === 2 ? 'w-2/3' : 'w-full'}`} />)}
+        </div>
+      </Loading>
+    )
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <Link href="/dashboard/knowledge" className="inline-flex items-center gap-1.5 text-sm text-neutral-600 dark:text-neutral-400 hover:text-primary-600"><ArrowLeft className="w-4 h-4" />Knowledge Base</Link>
+      <Link href="/dashboard/knowledge" className="inline-flex items-center gap-1.5 text-sm text-neutral-600 dark:text-neutral-400 hover:text-primary-600"><ArrowLeft className="w-4 h-4" />{advanced ? 'Knowledge Base' : 'Business information'}</Link>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
@@ -103,7 +112,7 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
           <div className="min-w-0">
             <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 break-words">{doc.title}</h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-              {friendlyType(doc.contentType)} · {doc.content.length.toLocaleString()} characters · updated {formatDate(doc.updatedAt)}
+              {advanced ? `${friendlyType(doc.contentType)} · ${doc.content.length.toLocaleString()} characters · ` : ''}updated {formatDate(doc.updatedAt)}
               {doc.metadata?.fileName ? ` · from ${doc.metadata.fileName}` : ''}
             </p>
           </div>
@@ -130,7 +139,7 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
             <p className="text-xs text-neutral-500 dark:text-neutral-400">Plain writing is fine. Start a line with ## for a heading and - for a bullet point.</p>
             <textarea id="doc-content" value={content} onChange={(e) => setContent(e.target.value)} rows={22} className={`${field} font-mono leading-relaxed`} />
           </div>
-          <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={saving} />
+          {advanced && <AgentPicker agents={agents} value={chosen} onChange={setChosen} disabled={saving} />}
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>Cancel</Button>
             <Button onClick={save} isLoading={saving} disabled={!title.trim() || !content.trim()}>Save changes</Button>
@@ -138,7 +147,7 @@ export default function KnowledgeDocumentPage({ params }: { params: Promise<{ id
         </div>
       ) : (
         <>
-          <section aria-labelledby="used-by" className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5">
+          <section hidden={!advanced} aria-labelledby="used-by" className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5">
             <h2 id="used-by" className="flex items-center gap-2 text-sm font-medium text-neutral-900 dark:text-neutral-100"><Users className="w-4 h-4" aria-hidden="true" />Used by</h2>
             {doc.sources.length ? (
               <div className="mt-3 flex flex-wrap gap-2">

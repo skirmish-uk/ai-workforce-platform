@@ -8,6 +8,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Badge } from '@ai-workforce/ui'
 import { formatDate } from '@ai-workforce/ui'
 import { agentStatus } from '../../../lib/agent-status'
+import { useViewMode } from '../view-mode'
+import { TeamCards } from '../TeamCards'
 
 interface Agent {
   id: string
@@ -79,6 +81,19 @@ export default function AgentsPage() {
 
   const userRole = session?.user?.role
   const canManage = userRole === 'PLATFORM_ADMIN' || userRole === 'PLATFORM_OPERATOR' || userRole === 'CUSTOMER_ADMIN'
+
+  const { advanced } = useViewMode()
+  if (!advanced) {
+    return (
+      <div className="space-y-6 max-w-6xl">
+        <div>
+          <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50">Your team</h1>
+          <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">Press Call to talk to someone, or Message to type to them.</p>
+        </div>
+        <TeamCards />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

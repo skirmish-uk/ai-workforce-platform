@@ -1,10 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, Lightbulb, Loader2, Phone, Sparkles, UserRound, Workflow, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, Lightbulb, Phone, Sparkles, UserRound, Workflow, XCircle } from 'lucide-react'
 import { formatDateTime } from '@ai-workforce/ui'
+import { useViewMode } from './view-mode'
+import { TeamCards } from './TeamCards'
+import { useCached } from '../../lib/use-cached'
+import { Loading, Skeleton } from '../../components/Skeleton'
 
 interface Impact {
   days: number
@@ -120,28 +124,19 @@ function DailyChart({ daily }: { daily: Impact['daily'] }) {
 export default function DashboardPage() {
   const { data: session } = useSession()
   const [days, setDays] = useState(7)
-  const [data, setData] = useState<Impact | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Cached: coming back to Home shows the last numbers at once and refreshes them quietly.
+  const { data: cached, error: loadError } = useCached<Impact>(`/api/impact?days=${days}`, { refreshMs: 30_000 })
+  const data = cached ?? null
+  const error = loadError && !data ? loadError.message : null
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/impact?days=${days}`)
-      const body = await res.json()
-      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
-      setData(body)
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load')
-    }
-  }, [days])
-  useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
-    return () => clearInterval(t)
-  }, [load])
 
   const waiting = data ? data.waiting.approvals + data.waiting.handovers + data.waiting.memories : 0
   const period = days === 1 ? 'today' : `in the last ${days} days`
+  const { advanced } = useViewMode()
+  // The simple view always shows this week, whatever period the advanced view was set to.
+  const { data: simpleData } = useCached<Impact>(advanced ? null : '/api/impact?days=7', { refreshMs: 30_000 })
+
+  if (!advanced) return <SimpleHome name={session?.user?.name?.split(' ')[0]} data={simpleData ?? null} />
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -159,7 +154,12 @@ export default function DashboardPage() {
 
       {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
       {!data ? (
-        <div className="p-8 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-neutral-400" /></div>
+        error ? null : (
+          <Loading label="Loading the numbers" className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-[1.75rem]" />)}</div>
+            <Skeleton className="h-64 rounded-[1.75rem]" />
+          </Loading>
+        )
       ) : (
         <>
           {waiting > 0 && (
@@ -255,6 +255,77 @@ export default function DashboardPage() {
             </section>
           </div>
         </>
+      )}
+    </div>
+  )
+}
+
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+/**
+ * Home in the simple view: what needs you, your team with Call and Message buttons, and two
+ * plain numbers for the week. The full impact dashboard is in the advanced view.
+ */
+function SimpleHome({ name, data }: { name?: string; data: Impact | null }) {
+  const decide = data ? data.waiting.approvals + data.waiting.handovers : 0
+  return (
+    <div className="space-y-8 max-w-6xl">
+      <div>
+        <h1 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-neutral-50">{greeting()}{name ? `, ${name}` : ''}</h1>
+        <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">Your AI team is here to help. Call or message any of them.</p>
+      </div>
+
+      {!data && (
+        <Loading label="Checking what needs you">
+          <Skeleton className="h-16 rounded-[1.75rem]" />
+        </Loading>
+      )}
+
+      {data && (decide > 0 ? (
+        <Link href="/dashboard/approvals" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-6 py-5 hover:bg-amber-100 dark:hover:bg-amber-900/30">
+          <span className="flex items-center gap-3 text-lg font-semibold text-amber-900 dark:text-amber-100">
+            <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />
+            {decide === 1 ? '1 thing is waiting for you' : `${decide} things are waiting for you`}
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-base font-semibold text-white">Have a look<ArrowRight className="w-5 h-5" aria-hidden="true" /></span>
+        </Link>
+      ) : (
+        <p className="flex items-center gap-3 rounded-2xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 px-6 py-4 text-lg text-green-900 dark:text-green-100">
+          <CheckCircle2 className="w-6 h-6 shrink-0" aria-hidden="true" />Nothing needs you right now.
+        </p>
+      ))}
+
+      <section aria-labelledby="team-heading" className="space-y-4">
+        <h2 id="team-heading" className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">Your team</h2>
+        <TeamCards />
+      </section>
+
+      {!data && (
+        <div className="space-y-4">
+          <h2 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">This week</h2>
+          <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-36 rounded-[1.75rem]" />)}</div>
+        </div>
+      )}
+
+      {data && (
+        <section aria-labelledby="week-heading" className="space-y-4">
+          <h2 id="week-heading" className="text-2xl font-semibold text-neutral-900 dark:text-neutral-50">This week</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6">
+              <p className="text-base text-neutral-600 dark:text-neutral-400">Jobs done</p>
+              <p className="text-4xl font-bold text-neutral-900 dark:text-neutral-50 mt-1 tabular-nums">{data.tasks.finished}</p>
+              {data.calls > 0 && <p className="text-base text-neutral-600 dark:text-neutral-400 mt-1">including {data.calls} phone call{data.calls === 1 ? '' : 's'}</p>}
+            </div>
+            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6">
+              <p className="text-base text-neutral-600 dark:text-neutral-400">Time saved</p>
+              <p className="text-4xl font-bold text-neutral-900 dark:text-neutral-50 mt-1 tabular-nums">{hours(data.minutesSaved)}</p>
+              <p className="text-base text-neutral-600 dark:text-neutral-400 mt-1">compared with doing it by hand</p>
+            </div>
+          </div>
+        </section>
       )}
     </div>
   )

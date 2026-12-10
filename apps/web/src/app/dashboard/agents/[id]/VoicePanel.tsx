@@ -6,6 +6,7 @@ import { Loader2, Mic, MicOff, PhoneCall, PhoneOff, Play, Volume2 } from 'lucide
 import { WAV_RATE, encodeWav } from './voice-audio'
 import { SpeechDetector, loadSpeechModel } from './speech-detector'
 import { ComparisonResults, TranscriberCompare, compareRecording, type Comparison } from './TranscriberCompare'
+import { useViewMode } from '../../view-mode'
 import { LiveTranscriber } from './live-transcriber'
 import { DRAFT_PAUSE_MS, EARLY_COMMIT_MS, WORDS_CAUGHT_UP_MS, endSilenceMs, endsSentence, sameWords, shouldBackchannel, withoutBackchannels, wordCount } from './live-turn'
 
@@ -231,6 +232,7 @@ function recorderMimeType(): string | undefined {
  * conversation so far.
  */
 export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agentId: string; agentName: string; onShowRun?: (runId: string) => void; onTurnDone?: () => void }) {
+  const { advanced } = useViewMode()
   const first = agentName.split(/\s+[-–]\s+|\s+/)[0]
   const [turns, setTurns] = useState<Turn[]>([])
   const [phase, setPhase] = useState<Phase>('idle')
@@ -1426,17 +1428,17 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-50">Talk to {first}</h2>
-          <p className="text-xs text-neutral-500">Same agent, rules and knowledge as a typed task. {first} introduces itself as an AI assistant.</p>
+          <h2 className={advanced ? 'text-base font-semibold text-neutral-900 dark:text-neutral-50' : 'text-xl font-semibold text-neutral-900 dark:text-neutral-50'}>Talk to {first}</h2>
+          <p className={advanced ? 'text-xs text-neutral-500' : 'text-base text-neutral-600 dark:text-neutral-400'}>{advanced ? `Same agent, rules and knowledge as a typed task. ${first} introduces itself as an AI assistant.` : `Press Start call and just talk, like a phone call.`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 min-w-0">
         <label className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
           <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{first}&apos;s volume</span>
+          <span className={advanced ? 'sr-only' : 'text-sm'}>{advanced ? `${first}'s volume` : 'Volume'}</span>
           <input id="voice-volume" type="range" min={0.5} max={3} step={0.1} value={volume} onChange={(e) => changeVolume(Number(e.target.value))} className="w-24 accent-primary-600" aria-valuetext={`${Math.round(volume * 100)}%`} />
           <span className="tabular-nums w-9">{Math.round(volume * 100)}%</span>
         </label>
-        {mics.length > 0 && (
+        {advanced && mics.length > 0 && (
           <label className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 min-w-0">
             <Mic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="sr-only">Microphone</span>
@@ -1475,7 +1477,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
           {label}
         </p>
         {!inCall ? (
-          <button ref={startButton} onClick={startCall} disabled={phase !== 'idle'} className="inline-flex items-center gap-2 rounded-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white px-6 py-3 text-sm font-medium shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2">
+          <button ref={startButton} onClick={startCall} disabled={phase !== 'idle'} className={`inline-flex items-center gap-2 rounded-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white shadow-sm ${advanced ? 'px-6 py-3 text-sm font-medium' : 'px-10 py-4 text-lg font-semibold'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2`}>
             {phase === 'starting' ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}{turns.length ? 'Call again' : 'Start call'}
           </button>
         ) : (
@@ -1521,13 +1523,14 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
         </details>
       )}
 
-      {!inCall && <TranscriberCompare agentId={agentId} micId={micId || undefined} />}
+      {advanced && !inCall && <TranscriberCompare agentId={agentId} micId={micId || undefined} />}
     </section>
   )
 }
 
 function Bubble({ turn, agentId, onPlayRecording, onReplay, canReplay, onShowRun, onCompare, muted }: { turn: Turn; agentId: string; onPlayRecording: (src: string) => void; onReplay: (turnId: number) => void; canReplay: (turnId: number) => boolean; onShowRun?: (runId: string) => void; onCompare?: (turn: Turn) => void; muted?: boolean }) {
   const you = turn.who === 'you'
+  const { advanced } = useViewMode()
   // While it is being said: the words said so far; after it was cut off, the rest dimmed.
   const words = turn.shown === undefined ? null : splitWords(turn.text)
   const typing = words !== null && !turn.cut
@@ -1546,14 +1549,14 @@ function Bubble({ turn, agentId, onPlayRecording, onReplay, canReplay, onShowRun
           </p>
         )}
         <p className={`mt-1 flex flex-wrap items-center gap-3 text-xs ${you ? 'text-primary-100' : 'text-neutral-500 dark:text-neutral-400'}`}>
-          {you && turn.recordingUrl && <button onClick={() => onPlayRecording(turn.recordingUrl!)} className="inline-flex items-center gap-1 underline"><Play className="w-3 h-3" />Play my recording</button>}
-          {you && turn.recordingUrl && onCompare && !turn.comparison && (
+          {advanced && you && turn.recordingUrl && <button onClick={() => onPlayRecording(turn.recordingUrl!)} className="inline-flex items-center gap-1 underline"><Play className="w-3 h-3" />Play my recording</button>}
+          {advanced && you && turn.recordingUrl && onCompare && !turn.comparison && (
             <button onClick={() => onCompare(turn)} disabled={turn.comparing} className="inline-flex items-center gap-1 underline disabled:no-underline">
               {turn.comparing && <Loader2 className="w-3 h-3 animate-spin" />}{turn.comparing ? 'Comparing…' : 'Compare transcribers'}
             </button>
           )}
           {!you && !typing && turn.id !== undefined && canReplay(turn.id) ? <button onClick={() => onReplay(turn.id!)} className="inline-flex items-center gap-1 underline"><Volume2 className="w-3 h-3" />Play again</button> : null}
-          {!you && turn.runId && (onShowRun
+          {advanced && !you && turn.runId && (onShowRun
             ? <button onClick={() => onShowRun(turn.runId!)} className="underline">See how it answered</button>
             : <Link href={`/dashboard/agents/${agentId}?run=${encodeURIComponent(turn.runId)}`} className="underline">See how it answered</Link>)}
           {turn.note && <span>{turn.note}</span>}

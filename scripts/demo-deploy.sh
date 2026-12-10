@@ -19,7 +19,7 @@ case "${1:-up}" in
   # .env.production take effect.
   restart) dc up -d --no-build --no-deps --force-recreate web worker && dc ps ;;
   # Clear demo activity (keeps agents' tested upgrades): npm run demo:reset inside the stack.
-  reset-demo) dc run --rm --no-deps setup sh -c "npx tsx scripts/reset-demo.ts $2" && dc restart worker ;;
+  reset-demo) dc run --rm --no-deps setup sh -c "npx tsx scripts/reset-demo.ts ${2:-}" && dc restart worker ;;
   # Self-repair moment: Jordan's three flagged runs (DEMO.md). Run after reset-demo, 10+ min before.
   stage-repair) dc run --rm --no-deps setup sh -c "npx tsx scripts/stage-repair.ts" ;;
   # Every agent's test suite on the real model (dry runs), recorded as evaluations; extra args pass through.

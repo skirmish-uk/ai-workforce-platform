@@ -6,6 +6,7 @@ import {
   emailAdapter,
   outlookAdapter,
   outlookCalendarAdapter,
+  practiceRecordsAdapter,
   type IntegrationAdapter,
   type IntegrationAction,
 } from '@ai-workforce/integrations'
@@ -25,7 +26,7 @@ export interface RegisteredTool {
   action: IntegrationAction
 }
 
-const ADAPTERS: IntegrationAdapter[] = [gmailAdapter, calendarAdapter, hubspotAdapter, driveAdapter, emailAdapter, outlookAdapter, outlookCalendarAdapter]
+const ADAPTERS: IntegrationAdapter[] = [gmailAdapter, calendarAdapter, hubspotAdapter, driveAdapter, emailAdapter, outlookAdapter, outlookCalendarAdapter, practiceRecordsAdapter]
 
 export function slugify(name: string): string {
   return name

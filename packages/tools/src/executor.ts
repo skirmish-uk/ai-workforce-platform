@@ -76,10 +76,14 @@ export async function executeOnTenantConnection(
   registered: RegisteredTool,
   input: unknown,
   tenantId: string,
-  timeoutMs = DEFAULT_TOOL_TIMEOUT_MS
+  timeoutMs = DEFAULT_TOOL_TIMEOUT_MS,
+  context: { agentId?: string } = {}
 ): Promise<unknown> {
   const connection = await getIntegrationForAdapter(tenantId, registered.adapter.name)
   if (connection.sandbox) return sandboxExecute(registered.toolName, validateToolInput(registered, input))
+  // Internal adapters (the business's own records) act on this tenant's data: the tenant (and
+  // the agent, for attribution) come from here, never from the model's input.
+  if (registered.adapter.internal) return executeToolCall(registered, input, { tenantId, ...(context.agentId ? { agentId: context.agentId } : {}) }, timeoutMs)
   try {
     return await executeToolCall(registered, input, connection.credentials, timeoutMs)
   } finally {
@@ -218,7 +222,7 @@ export async function checkAndExecuteToolCall(
     case 'propose':
       throw new ToolProposalRecordedError(toolName, decision.reason)
     case 'execute': {
-      return executeOnTenantConnection(params.registered, input, params.tenantId, params.timeoutMs)
+      return executeOnTenantConnection(params.registered, input, params.tenantId, params.timeoutMs, { agentId: params.agentId })
     }
   }
 }

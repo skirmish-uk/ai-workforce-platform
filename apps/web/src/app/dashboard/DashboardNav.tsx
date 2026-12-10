@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
-import { Menu, X, LogOut, User, Settings, Bot, Brain, BookOpen, Zap, Shield, BarChart2, LayoutDashboard, Building2, Users, Building, CheckCircle2, Sparkles, Network, Workflow, Lightbulb, Home, Inbox, GitBranch, SlidersHorizontal, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Menu, X, LogOut, User, Settings, Bot, Brain, BookOpen, Zap, Shield, BarChart2, LayoutDashboard, Building2, Users, Building, CheckCircle2, Sparkles, Network, Workflow, Lightbulb, Home, Inbox, GitBranch, SlidersHorizontal, Moon, Sun, PanelLeftClose, PanelLeftOpen, Contact, Wallet, BarChart3, UserCog } from 'lucide-react'
 import { useViewMode } from './view-mode'
 import { useTheme } from '../theme'
 import { useCached } from '../../lib/use-cached'
@@ -17,7 +17,13 @@ interface NavItem {
   /** In the simple view (the default). */
   simple?: boolean
   /** A live count next to the name. */
-  badge?: 'approvals'
+  badge?: 'approvals' | 'overdue'
+  /** A heading the item sits under (simple view). */
+  section?: string
+  /** Named with the business's own word (e.g. "Patients"). */
+  term?: 'clients'
+  /** Practice managers (and platform staff) only. */
+  managersOnly?: boolean
 }
 
 interface DashboardNavProps {
@@ -50,6 +56,10 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Home,
   Inbox,
   GitBranch,
+  Contact,
+  Wallet,
+  BarChart3,
+  UserCog,
 }
 
 /** How many things are waiting for a decision (approvals plus requests handed to a person). */
@@ -71,6 +81,7 @@ export function DashboardNav({
   const { advanced, setAdvanced } = useViewMode()
   const waiting = useWaitingCount()
   const { dark, toggle: toggleTheme } = useTheme()
+  const { data: records } = useCached<{ terms: { many: string }; overdueInvoices: number; isManager: boolean }>('/api/records', { refreshMs: 60_000 })
   const [collapsed, setCollapsed] = useCollapsed()
   // Close the menu on a phone after choosing a page.
   useEffect(() => { setSidebarOpen(false) }, [pathname])
@@ -156,7 +167,20 @@ export function DashboardNav({
           {/* Navigation */}
           {/* Scrolls inside itself when folded, so labels can't be clipped: they are shown as tooltips outside it. */}
           <nav className={clsx('flex-1 px-3 py-4 space-y-1', collapsed ? 'lg:overflow-visible overflow-y-auto' : 'overflow-y-auto')} aria-label="Main">
-            {navigation.filter((item) => item.simple).map((item) => <NavLink key={item.name} item={item} pathname={pathname} big={!advanced} collapsed={collapsed} count={item.badge === 'approvals' ? waiting : 0} icon={Icon(item.icon)} />)}
+            {navigation.filter((item) => item.simple && !item.section).map((item) => <NavLink key={item.name} item={item} pathname={pathname} big={!advanced} collapsed={collapsed} count={item.badge === 'approvals' ? waiting : 0} icon={Icon(item.icon)} />)}
+            {Array.from(new Set(navigation.filter((item) => item.simple && item.section).map((item) => item.section!))).map((section) => (
+              <div key={section} className="pt-4 space-y-1">
+                <p className={clsx('px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-400', collapsed && 'lg:sr-only')}>{section}</p>
+                {collapsed && <hr aria-hidden="true" className="hidden lg:block mb-2 mx-3 border-neutral-200/70 dark:border-white/10" />}
+                {navigation
+                  .filter((item) => item.section === section && (!item.managersOnly || ['CUSTOMER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_OPERATOR'].includes(user?.role ?? '')))
+                  .map((item) => {
+                    const many = records?.terms.many
+                    const named = item.term === 'clients' && many ? { ...item, name: many.charAt(0).toUpperCase() + many.slice(1) } : item
+                    return <NavLink key={item.name} item={named} pathname={pathname} big={!advanced} collapsed={collapsed} count={item.badge === 'overdue' ? records?.overdueInvoices ?? 0 : 0} countLabel={item.badge === 'overdue' ? 'overdue' : undefined} icon={Icon(item.icon)} />
+                  })}
+              </div>
+            ))}
             {advanced && (
               <>
                 <p className={clsx('px-3 pt-5 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-400', collapsed && 'lg:sr-only')}>Advanced</p>
@@ -266,12 +290,12 @@ function useHideOnScrollDown(): boolean {
   return hidden
 }
 
-function NavLink({ item, pathname, icon, big, count, collapsed }: { item: NavItem; pathname: string; icon: ReactNode; big?: boolean; count?: number; collapsed?: boolean }) {
+function NavLink({ item, pathname, icon, big, count, collapsed, countLabel = 'waiting' }: { item: NavItem; pathname: string; icon: ReactNode; big?: boolean; count?: number; collapsed?: boolean; countLabel?: string }) {
   const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href + '/'))
   const link = (
     <Link
       href={item.href}
-      aria-label={collapsed ? `${item.name}${count ? `, ${count} waiting` : ''}` : undefined}
+      aria-label={collapsed ? `${item.name}${count ? `, ${count} ${countLabel}` : ''}` : undefined}
       className={clsx(
         'relative flex w-full items-center gap-3 px-4 rounded-2xl font-medium transition-colors',
         big ? 'py-3.5 text-base' : 'py-2.5 text-sm',
@@ -287,7 +311,7 @@ function NavLink({ item, pathname, icon, big, count, collapsed }: { item: NavIte
       {count ? (
         <span
           className={clsx('min-w-[1.5rem] rounded-full bg-amber-500 px-2 py-0.5 text-center text-xs font-semibold text-white', collapsed && 'lg:absolute lg:-top-1 lg:right-1 lg:min-w-[1.25rem] lg:px-1.5')}
-          aria-label={collapsed ? undefined : `${count} waiting`}
+          aria-label={collapsed ? undefined : `${count} ${countLabel}`}
           aria-hidden={collapsed ? true : undefined}
         >{count}</span>
       ) : null}

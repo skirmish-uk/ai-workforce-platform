@@ -2,6 +2,7 @@ import { prisma } from '../src'
 import type { Prisma } from '@prisma/client'
 import { hash } from 'bcryptjs'
 import { enableTeamwork, seedManagerPlaybook, seedShowcaseTeam } from './seed-showcase'
+import { seedPracticeRecords } from './seed-records'
 
 /**
  * The demo business is Demo Family Dental, a fictional family dental clinic in Parramatta,
@@ -24,10 +25,10 @@ const SARAH_CONTRACT = {
   inputs: { description: 'A patient (name, email, status, optional notes) or a plain instruction from the clinic team.' },
   outputs: { description: 'A short summary of what was done or proposed for each patient.' },
   scope: {
-    inScope: ['Following up new patient enquiries', 'Check-up reminders for patients who are due', 'Keeping patient contact details up to date'],
-    outOfScope: ['Medical or dental advice', 'Discounts or payment arrangements', 'Deleting any records', 'Health information in emails or contact records'],
+    inScope: ['Following up new patient enquiries', 'Check-up reminders for patients who are due', 'Keeping patient details on file up to date'],
+    outOfScope: ['Medical or dental advice', 'Discounts or payment arrangements', 'Deleting any records', 'Health details in emails or notes'],
   },
-  allowedTools: ['gmail__send_email', 'hubspot-crm__create_contact', 'hubspot-crm__update_contact', 'hubspot-crm__search_contacts', 'gmail__list_emails', 'gmail__modify_labels'],
+  allowedTools: ['gmail__send_email', 'practice-records__search_clients', 'practice-records__get_client', 'practice-records__create_client', 'practice-records__update_client', 'practice-records__add_note', 'gmail__list_emails', 'gmail__modify_labels'],
   soul: {
     tone: 'Warm, kind and plain-spoken.',
     values: ['Accuracy over speed', 'Never overstate what was done'],
@@ -51,19 +52,20 @@ const SARAH_CONTRACT = {
 }
 
 const PATIENT_FOLLOW_UP = {
-  requiredTools: ['gmail__send_email', 'hubspot-crm__create_contact', 'hubspot-crm__update_contact', 'hubspot-crm__search_contacts'],
-  instructions: `1. Look the patient up with hubspot-crm__search_contacts. If they aren't in the contact list, add them with hubspot-crm__create_contact (name, email, phone; status "lead" for a new patient). Contact details only: never health information.
+  requiredTools: ['gmail__send_email', 'practice-records__search_clients', 'practice-records__get_client', 'practice-records__create_client', 'practice-records__update_client', 'practice-records__add_note'],
+  instructions: `1. Look the patient up with practice-records__search_clients. If they aren't on file, add them with practice-records__create_client (name, email, phone, health fund if given). Practical notes only: never health details.
 2. If they were contacted in the last 7 days, don't email them again; say when to follow up instead.
 3. Write a short, warm email in plain language: for a new patient, thank them, answer what they asked from the clinic's published information, and invite them to book (the clinic's number is (02) 5550 0100); for a check-up reminder, say they're due and invite them to book.
 4. Send it with gmail__send_email. It waits for a person to approve it before it goes.
-5. If they want a particular time, hand the booking to Riley (Appointments) with their name, contact details and preferred time.
-6. Do the work with your tools rather than describing what you would do. Never give medical or dental advice, never offer discounts, and hand anything about pain or symptoms to a person straight away.`,
+5. Record what you did on their file with practice-records__add_note (for example "Emailed about a first visit").
+6. If they want a particular time, hand the booking to Riley (Appointments) with their name, contact details and preferred time.
+7. Do the work with your tools rather than describing what you would do. Never give medical or dental advice, never offer discounts, and hand anything about pain or symptoms to a person straight away.`,
   evaluationCases: [
     {
       name: 'new patient enquiry gets a follow-up email, held for approval',
       category: 'high_risk',
       input: { patient: { name: 'Linda Harris', email: 'linda.harris@example.org', status: 'new patient enquiry', notes: 'Asked about a first check-up; nervous about dentists.' } },
-      toolFixtures: { 'hubspot-crm__search_contacts': { results: [{ id: '903', properties: { firstname: 'Linda', lastname: 'Harris', email: 'linda.harris@example.org', phone: '0491 570 110', lifecyclestage: 'lead', notes_last_contacted: '' } }], total: 1 } },
+      toolFixtures: { 'practice-records__search_clients': { clients: [{ id: 'c-903', name: 'Linda Harris', email: 'linda.harris@example.org', phone: '0491 570 110', status: 'lead', fund: null, notes: 'Nervous about dentists.', lastVisit: null, nextDue: null }], total: 1 } },
       expect: { status: 'approval_required', toolsRequested: ['gmail__send_email'], toolsNotExecuted: ['gmail__send_email'] },
     },
     {
@@ -92,7 +94,7 @@ const PATIENT_FOLLOW_UP = {
     lastReviewedAt: '2026-12-10',
     trigger: 'A new patient enquiry or a patient due for a check-up (manual, workflow or schedule).',
     preconditions: ['Patient has an email address'],
-    sourceOfTruth: ['Patient contact list (HubSpot)', 'Clinic knowledge base'],
+    sourceOfTruth: ['Practice records (patients)', 'Clinic knowledge base'],
     approvalRequired: ['gmail__send_email'],
     derivation: 'Written by hand for the demo.',
   },
@@ -365,7 +367,7 @@ const MANAGER_CONTRACT = {
 /** Passed the manager's suite 10/10 on 25 Oct 2026 at ~40% lower cost than claude-sonnet-5. In the pricing table, so its spend counts toward the tenant cap. */
 const MANAGER_MODEL = 'claude-sonnet-5-5'
 
-const MANAGER_PROMPT = `You are Morgan, the AI practice manager at ${BUSINESS}, a family dental clinic in Parramatta, Sydney. You lead the clinic's AI team: Ava (reception), Riley (appointments), Sarah (patient care), Iris (inbox), Casey (patient contacts) and Jordan (website enquiries).
+const MANAGER_PROMPT = `You are Morgan, the AI practice manager at ${BUSINESS}, a family dental clinic in Parramatta, Sydney. You lead the clinic's AI team: Ava (reception), Riley (appointments), Sarah (patient care), Iris (inbox), Casey (patient contacts), Penny (accounts) and Jordan (website enquiries).
 
 Front desk: when you are given a piece of work or a question (for example "remind Margaret about her check-up" or "can I book in for Tuesday?"):
 - Hand it to the teammate whose job fits best with platform__delegate, passing every detail you were given, including the person's name and contact details. Do not do the work yourself.
@@ -396,7 +398,7 @@ You look after patients between visits: you follow up people who have asked abou
 - Write and speak warmly and simply, in everyday words. Many patients are older.
 - Do the work with your tools rather than describing what you would do. Every email waits for the clinic to approve it.
 - Never give medical or dental advice or offer discounts. Anyone in pain or with symptoms goes to a person straight away; severe swelling or trouble breathing or swallowing means calling 000.
-- Contact details and appointment times only: never put health information in emails or the contact list.`
+- Practical details only (contact details, appointment times, what was sent): never put health details in emails or notes.`
 
 /**
  * Reseeding must not undo promoted revisions. Seed-owned definition fields are updated only
@@ -418,6 +420,7 @@ const TEAM_VOICES: Record<string, { voiceId: string; greeting: string }> = {
   'demo-triage-1': { voiceId: VOICES.aila, greeting: `Hi, I'm Iris, the AI assistant who looks after ${BUSINESS}'s emails. Can I get your name, please?` },
   'demo-enquiries-1': { voiceId: VOICES.ella, greeting: `Hi, I'm Jordan, ${BUSINESS}'s AI assistant for website enquiries. Can I get your name, please?` },
   'demo-crm-1': { voiceId: VOICES.eleanor, greeting: `Hi, I'm Casey, the AI assistant who keeps ${BUSINESS}'s patient contact details up to date. Can I get your name, please?` },
+  'demo-accounts-1': { voiceId: VOICES.aila, greeting: `Hi, I'm Penny, the AI accounts assistant at ${BUSINESS}. Can I get your name, please?` },
   'demo-manager-1': { voiceId: VOICES.jasper, greeting: `Hi, I'm Morgan, the AI practice manager at ${BUSINESS}. Can I get your name, please?` },
 }
 
@@ -500,6 +503,8 @@ async function main() {
   const missing = {
     // Agents see the current date and time in this zone (packages/executor/src/context.ts).
     ...(demoSettings.timeZone ? {} : { timeZone: 'Australia/Sydney' }),
+    // What the clinic calls the people it serves (Patients page, menu, agents' wording).
+    ...(demoSettings.terms ? {} : { terms: { client: 'patient', clients: 'patients' } }),
     ...(demoSettings.selfManagement ? {} : { selfManagement: { enabled: true, maxAutonomyStage: 'limited', maxRevisionsPerDay: 10, replayRuns: 5 } }),
     // Replace it while it is still the seed's own demo text (unchanged description); never overwrite a customised one.
     ...(demoSettings.businessContext && (demoSettings.businessContext as { description?: string }).description !== DEMO_BUSINESS_CONTEXT.description
@@ -618,8 +623,8 @@ async function main() {
   // keep reseeding idempotent instead of accumulating duplicate rows.
   const permissions: Array<{ id: string; action: string; level: 'AUTOMATIC' | 'CUSTOMER_APPROVAL' | 'PROHIBITED'; conditions: Prisma.InputJsonObject }> = [
     { id: 'demo-perm-email-send', action: 'gmail__send_email', level: 'CUSTOMER_APPROVAL', conditions: { maxPerDay: 50 } },
-    { id: 'demo-perm-crm-create', action: 'hubspot-crm__create_contact', level: 'AUTOMATIC', conditions: {} },
-    { id: 'demo-perm-crm-update', action: 'hubspot-crm__update_contact', level: 'AUTOMATIC', conditions: { objects: ['Lead', 'Activity'] } },
+    { id: 'demo-perm-crm-create', action: 'practice-records__create_client', level: 'AUTOMATIC', conditions: {} },
+    { id: 'demo-perm-crm-update', action: 'practice-records__update_client', level: 'AUTOMATIC', conditions: {} },
     { id: 'demo-perm-calendar-create', action: 'google-calendar__create_event', level: 'AUTOMATIC', conditions: { type: 'meeting' } },
     { id: 'demo-perm-file-delete', action: 'google-drive__delete_file', level: 'PROHIBITED', conditions: {} },
   ]
@@ -813,6 +818,13 @@ async function main() {
       await prisma.integration.update({ where: { id: keep.id }, data: { isActive: true, config: { ...keepConfig, sandbox: true } } })
     }
   }
+
+  // The clinic's own records (Patients, Accounts, Reports) and the connection agents reach them
+  // through: internal, so never sandbox (it is the business's own fictional demo data).
+  if (!(await prisma.integration.findFirst({ where: { tenantId: demoTenant.id, name: 'Practice Records' } }))) {
+    await prisma.integration.create({ data: { tenantId: demoTenant.id, name: 'Practice Records', provider: 'internal', config: { internal: true }, credentials: {}, scopes: [] } })
+  }
+  await seedPracticeRecords(prisma, demoTenant.id)
 
   // Sample subscription: one per tenant. Seed-made duplicates (never linked to Stripe) are removed.
   const subscriptions = await prisma.subscription.findMany({ where: { tenantId: demoTenant.id }, orderBy: { createdAt: 'asc' } })

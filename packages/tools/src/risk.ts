@@ -97,6 +97,12 @@ const PROFILES: Record<string, ToolRiskProfile> = {
   'google-calendar__delete_event': { risk: 'destructive', idempotent: true, sideEffects: 'Deletes an event and notifies attendees.' },
 
   // HubSpot CRM
+  'practice-records__search_clients': READ,
+  'practice-records__get_client': READ,
+  'practice-records__list_unpaid_invoices': READ,
+  'practice-records__create_client': { risk: 'write_reversible', idempotent: false, sideEffects: 'Adds a client to the business’s records.' },
+  'practice-records__update_client': { risk: 'write_reversible', idempotent: true, sideEffects: 'Changes a client’s contact details, status or next due date.' },
+  'practice-records__add_note': { risk: 'write_reversible', idempotent: false, sideEffects: 'Adds a note to a client’s record.' },
   'hubspot-crm__get_contact': READ,
   'hubspot-crm__search_contacts': READ,
   'hubspot-crm__get_deal': READ,

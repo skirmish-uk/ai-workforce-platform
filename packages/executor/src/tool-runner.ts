@@ -10,7 +10,7 @@ import {
 import { findPriorToolExecution, toolIdempotencyKey, type PriorExecution } from './safety'
 
 /** Replaces credential lookup + adapter execution (tests, sandboxes). Must honour timeoutMs itself if it cares. */
-export type ToolExecutorFn = (registered: RegisteredTool, input: unknown, ctx: { tenantId: string; timeoutMs: number }) => Promise<unknown>
+export type ToolExecutorFn = (registered: RegisteredTool, input: unknown, ctx: { tenantId: string; timeoutMs: number; agentId?: string }) => Promise<unknown>
 
 export interface ToolRunContext {
   tenantId: string
@@ -60,8 +60,8 @@ export async function auditToolEvent(
   }
 }
 
-async function defaultExecutor(registered: RegisteredTool, input: unknown, ctx: { tenantId: string; timeoutMs: number }): Promise<unknown> {
-  return executeOnTenantConnection(registered, input, ctx.tenantId, ctx.timeoutMs)
+async function defaultExecutor(registered: RegisteredTool, input: unknown, ctx: { tenantId: string; timeoutMs: number; agentId?: string }): Promise<unknown> {
+  return executeOnTenantConnection(registered, input, ctx.tenantId, ctx.timeoutMs, { agentId: ctx.agentId })
 }
 
 function isSandboxResult(output: unknown): boolean {
@@ -126,7 +126,7 @@ export async function runAuthorizedTool(
 
   const executor = ctx.executeTool ?? defaultExecutor
   try {
-    const output = await withTimeout(executor(registered, input, { tenantId: ctx.tenantId, timeoutMs: ctx.timeoutMs }), ctx.timeoutMs, toolName)
+    const output = await withTimeout(executor(registered, input, { tenantId: ctx.tenantId, timeoutMs: ctx.timeoutMs, agentId: ctx.agentId }), ctx.timeoutMs, toolName)
     if (isSandboxResult(output)) {
       // A sandbox connection never touches a real system: record it as simulated, never as done.
       await auditToolEvent(ctx, 'AGENT_TOOL_CALL_SIMULATED', { ...base, output, sandbox: true })

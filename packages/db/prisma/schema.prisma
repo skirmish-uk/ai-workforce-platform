@@ -112,6 +112,11 @@ model Tenant {
   apiKeys           ApiKey[]
   incidents         Incident[]
   agentRevisions    AgentRevision[]
+  clients           Client[]
+  clientAppointments ClientAppointment[]
+  clientInvoices    ClientInvoice[]
+  clientPayments    ClientPayment[]
+  clientNotes       ClientNote[]
 
   @@index([slug])
 }
@@ -877,4 +882,116 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@index([userId])
+}
+// ---------------------------------------------------------------------------------------------
+// The business's own records of the people it serves (patients at a clinic, customers elsewhere:
+// Tenant.settings.terms.client names them on screen). Staff see them on the Patients, Accounts
+// and Reports pages; agents reach them through the practice-records tools, approval-gated like
+// any other write. docs/PRACTICE_RECORDS.md.
+// ---------------------------------------------------------------------------------------------
+
+model Client {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  /// lead (enquired, not seen yet), active, inactive
+  status      String    @default("active")
+  /// e.g. the patient's health fund; free text
+  fund        String?
+  /// Practical, non-clinical notes ("prefers mornings").
+  summary     String?   @db.Text
+  lastVisitAt DateTime?
+  /// When their next check-up or follow-up is due (reminders).
+  nextDueAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  appointments ClientAppointment[]
+  invoices     ClientInvoice[]
+  notes        ClientNote[]
+
+  @@index([tenantId, lastName])
+  @@index([tenantId, email])
+}
+
+model ClientAppointment {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clientId        String
+  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  startsAt        DateTime
+  durationMinutes Int      @default(30)
+  /// What it's for, in plain words ("Check-up and clean").
+  kind            String
+  /// Who it's with ("Dr Nguyen").
+  staffName       String?
+  /// booked, completed, cancelled, no_show
+  status          String   @default("booked")
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId, startsAt])
+  @@index([clientId, startsAt])
+}
+
+model ClientInvoice {
+  id             String    @id @default(cuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Shown to people ("INV-1042"); unique per business.
+  number         String
+  description    String
+  issuedAt       DateTime  @default(now())
+  dueAt          DateTime
+  /// Whole cents, so sums never drift.
+  amountCents    Int
+  /// Paid by the client's fund (claimed on the spot), part of what's paid.
+  fundCents      Int       @default(0)
+  paidCents      Int       @default(0)
+  /// open, paid, void. Overdue = open and past dueAt (worked out, not stored).
+  status         String    @default("open")
+  /// When a reminder was last sent (by a person or an approved agent email).
+  remindedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  payments       ClientPayment[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, dueAt])
+  @@index([clientId])
+}
+
+model ClientPayment {
+  id           String        @id @default(cuid())
+  tenantId     String
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoiceId    String
+  invoice      ClientInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amountCents  Int
+  /// card, cash, bank_transfer, health_fund
+  method       String
+  paidAt       DateTime      @default(now())
+  recordedById String?
+
+  @@index([tenantId, paidAt])
+}
+
+model ClientNote {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  body      String   @db.Text
+  /// Who wrote it: a person (userId) or an agent (agentId, after approval if the agent needs it).
+  userId    String?
+  agentId   String?
+  createdAt DateTime @default(now())
+
+  @@index([clientId, createdAt])
 }

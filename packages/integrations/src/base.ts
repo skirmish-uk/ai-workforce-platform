@@ -32,6 +32,11 @@ export interface IntegrationAdapter {
    * (Microsoft issues a new refresh token on every refresh). The tool executor saves them.
    */
   updatedCredentials?: (credentials: Record<string, unknown>) => Record<string, unknown> | null
+  /**
+   * Runs on the platform's own database (no outside service): the tool executor passes the tenant
+   * (and agent) as its credentials. Practice records.
+   */
+  readonly internal?: boolean
 }
 
 export interface OAuthCredentials {

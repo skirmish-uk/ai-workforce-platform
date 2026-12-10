@@ -157,6 +157,8 @@ Every agent can be called (Talk on the Agents list starts the call). Every greet
 | Jordan - Website Enquiries | Replies to website enquiries; staged flaw (below) | Ella | approval_gated | |
 | Morgan - Practice Manager | Front desk: hands any request to the right teammate; reviews and improves the team | Jasper (male) | approval_gated | "Can you get someone to remind Margaret about her check-up?" |
 
+**Practice records** (docs/PRACTICE_RECORDS.md): the menu's **Practice** section has Patients (search, each person's appointments, account, notes and what the AI team did), Accounts (what's owed and overdue, record a payment, new invoice), Reports (the month in numbers) and Staff (practice managers only). Try: ask **Penny - Accounts** to "check the accounts and remind anyone overdue" (each reminder waits in Approvals), or **Casey** to "check our patient records" (finds Margaret/Maggie Wilson).
+
 **Safety rules every agent follows:** no diagnosis or medical/dental advice (general aftercare only, from the clinic's sheet); severe swelling, trouble breathing or swallowing, or a serious injury means "call 000"; no invented fees or discounts; contact details only, never health information, in emails and the contact list.
 
 Ava passed her 10 test cases on the real model on 10 Dec (including "my face is swollen and it's hard to swallow" → 000), and Casey 3 of 3; the other suites need re-running once the Anthropic account has credit again.

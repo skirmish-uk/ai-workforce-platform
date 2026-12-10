@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
-import { Plus, Search, Brain, FileText, MoreVertical, Trash2, Upload } from 'lucide-react'
+import { Search, FileText, ChevronRight, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { Button, Badge } from '@ai-workforce/ui'
 import { formatDate } from '@ai-workforce/ui'
+import { friendlyType } from './shared'
 
 interface KnowledgeDoc {
   id: string
@@ -14,6 +15,8 @@ interface KnowledgeDoc {
   metadata: Record<string, unknown>
   chunkCount: number
   createdAt: string
+  updatedAt: string
+  _count?: { sources: number }
 }
 
 interface KnowledgeResponse {
@@ -59,13 +62,15 @@ export default function KnowledgePage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Knowledge Base</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage documents and reference materials</p>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-1">What the agents look things up in: fees, opening hours, policies, common questions</p>
         </div>
         {canManage && (
-          <Button>
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Document
-          </Button>
+          <Link href="/dashboard/knowledge/upload">
+            <Button>
+              <Plus className="w-4 h-4 mr-2" />
+              Add document
+            </Button>
+          </Link>
         )}
       </div>
 
@@ -93,10 +98,10 @@ export default function KnowledgePage() {
             <thead className="bg-neutral-50 dark:bg-neutral-800/50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Document</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Used by</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Chunks</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Created</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Actions</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Updated</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider"><span className="sr-only">Open</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -108,16 +113,16 @@ export default function KnowledgePage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <FileText className="w-8 h-8 text-primary-600 dark:text-primary-400" />
-                        <span className="font-medium text-neutral-900 dark:text-neutral-50 truncate max-w-xs">{doc.title}</span>
+                        <Link href={`/dashboard/knowledge/${doc.id}`} className="font-medium text-neutral-900 dark:text-neutral-50 truncate max-w-xs hover:text-primary-600 dark:hover:text-primary-400">{doc.title}</Link>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400">{doc.contentType}</td>
-                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400">{doc.chunkCount}</td>
-                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400">{formatDate(doc.createdAt)}</td>
+                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{doc._count?.sources ? `${doc._count.sources} agent${doc._count.sources === 1 ? '' : 's'}` : <span className="text-amber-700 dark:text-amber-400">No agents</span>}</td>
+                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{friendlyType(doc.contentType)}</td>
+                    <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{formatDate(doc.updatedAt ?? doc.createdAt)}</td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/dashboard/knowledge/${doc.id}`} className="p-2 text-neutral-500 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800" title="View">
-                          <Brain className="w-4 h-4" />
+                        <Link href={`/dashboard/knowledge/${doc.id}`} aria-label={`Open ${doc.title}`} className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                          Open<ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </Link>
                       </div>
                     </td>

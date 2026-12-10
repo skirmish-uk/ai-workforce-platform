@@ -1195,7 +1195,14 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
             liveSaid(turn)
             if (event.ttsError) update((t) => ({ ...t, note: `Speech unavailable: ${event.ttsError}` }))
           } else if (event.type === 'done') {
-            update((t) => ({ ...t, status: event.status, runId: event.runId ?? t.runId, text: t.text || '(no answer)' }))
+            update((t) => ({
+              ...t,
+              status: event.status,
+              runId: event.runId ?? t.runId,
+              text: t.text || '(no answer)',
+              // Said out loud as a short apology; written here too, so a failed answer never looks like silence.
+              ...(event.status === 'failed' || event.status === 'timeout' ? { note: `${first} couldn't answer this time (the AI service didn't respond). Try again in a moment; if it keeps happening, the AI account may need attention.` } : {}),
+            }))
             if (event.endCall && turn === activeTurn.current) endAfterSpeech.current = true
           }
         }

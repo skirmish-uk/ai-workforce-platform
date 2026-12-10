@@ -43,17 +43,21 @@ export default function KnowledgePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50">{advanced ? 'Knowledge Base' : 'Business information'}</h1>
           <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">{advanced ? 'What the agents look things up in: fees, opening hours, policies, common questions' : 'What your team knows about the business: prices, opening hours, policies and common questions. Keep it up to date and they will too.'}</p>
         </div>
         {canManage && (
-          <Link href="/dashboard/knowledge/upload">
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Add document
-            </Button>
+          // A round + on narrow screens; the label joins it once there's room.
+          <Link
+            href="/dashboard/knowledge/upload"
+            aria-label="Add document"
+            title="Add document"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary-600 text-white font-medium shadow-sm hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 h-12 w-12 sm:h-auto sm:w-auto sm:px-5 sm:py-2.5"
+          >
+            <Plus className="w-6 h-6 sm:w-4 sm:h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Add document</span>
           </Link>
         )}
       </div>

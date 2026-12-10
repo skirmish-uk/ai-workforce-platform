@@ -189,3 +189,6 @@
 
 /* The demo guide steps aside while the phone menu is open (DashboardNav sets data-menu-open). */
 body[data-menu-open="true"] .demo-guide { display: none; }
+
+/* Page content sits in the middle of the space next to the menu, not against its left edge. */
+.liquid main > * { margin-left: auto; margin-right: auto; }

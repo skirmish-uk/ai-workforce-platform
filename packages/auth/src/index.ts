@@ -52,6 +52,11 @@ export const authOptions: NextAuthOptions = {
         }
 
         const { email, password, tenantSlug } = parsed.data
+        // Password guessing against one account, from anywhere: refused for a while after 10
+        // wrong attempts in 15 minutes (per web process; the middleware also limits per address).
+        const failKey = email.trim().toLowerCase()
+        const fails = recentFailures(failKey)
+        if (fails >= MAX_FAILED_SIGN_INS) throw new Error('Too many attempts. Try again in a few minutes.')
 
         const user = await prisma.user.findUnique({
           where: { email },
@@ -59,6 +64,7 @@ export const authOptions: NextAuthOptions = {
         })
 
         if (!user || !user.passwordHash) {
+          recordFailure(failKey)
           throw new Error('Invalid credentials')
         }
 
@@ -69,6 +75,7 @@ export const authOptions: NextAuthOptions = {
 
         const isValid = await compare(password, user.passwordHash)
         if (!isValid) {
+          recordFailure(failKey)
           throw new Error('Invalid credentials')
         }
 
@@ -159,4 +166,23 @@ declare module 'next-auth/jwt' {
     tenantId: string
     tenantSlug: string
   }
+}
+
+const MAX_FAILED_SIGN_INS = 10
+const FAILURE_WINDOW_MS = 15 * 60_000
+const failedSignIns = new Map<string, number[]>()
+
+function recentFailures(key: string): number {
+  const now = Date.now()
+  const kept = (failedSignIns.get(key) ?? []).filter((t) => now - t < FAILURE_WINDOW_MS)
+  if (kept.length) failedSignIns.set(key, kept)
+  else failedSignIns.delete(key)
+  return kept.length
+}
+
+function recordFailure(key: string): void {
+  recentFailures(key)
+  failedSignIns.set(key, [...(failedSignIns.get(key) ?? []), Date.now()])
+  // Bounded: an attacker cycling through made-up emails can't grow this without limit.
+  if (failedSignIns.size > 10_000) failedSignIns.delete(failedSignIns.keys().next().value as string)
 }

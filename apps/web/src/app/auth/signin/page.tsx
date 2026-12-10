@@ -34,14 +34,16 @@ function SignInForm() {
         redirect: false,
       })
 
-      if (result?.error) {
+      if (result?.status === 429 || /too many/i.test(result?.error ?? '')) {
+        setFormError('Too many sign-in attempts. Wait a few minutes, then try again.')
+      } else if (result?.error) {
         setFormError('Invalid credentials. Please check your email, password, and tenant.')
       } else {
         router.push(callbackUrl)
         router.refresh()
       }
     } catch {
-      setFormError('An error occurred. Please try again.')
+      setFormError('Couldn’t sign in just now. Wait a moment and try again.')
     } finally {
       setIsLoading(false)
     }

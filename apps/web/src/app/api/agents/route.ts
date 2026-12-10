@@ -6,6 +6,7 @@ import { hasPermission, canAccessTenant } from '@ai-workforce/domain'
 import { resolveAgentContract, validateNewAgentVoice } from '@ai-workforce/executor'
 import { UserRole } from '@prisma/client'
 import { createAgentSchema, paginationSchema } from '@ai-workforce/domain'
+import { enforcePlanLimit } from '../../../lib/plan-limits'
 
 export async function GET(request: NextRequest) {
   try {
@@ -98,6 +99,9 @@ export async function POST(request: NextRequest) {
     }
 
     const { skills, ...agentData } = validated
+
+    const overLimit = await enforcePlanLimit(userRole, validated.tenantId, 'maxAgents')
+    if (overLimit) return overLimit
 
     const agent = await prisma.agent.create({
       data: {

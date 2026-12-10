@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { THEME_SCRIPT } from './app/theme-script'
+import { clientAddress, hit } from './lib/rate-limit'
 
 /**
  * Optional site-wide password for public demo deployments (docs/DEPLOY.md). The demo logins
@@ -104,9 +105,31 @@ function accessPage(next: string, wrong: boolean): NextResponse {
   })
 }
 
+/** Sign-in attempts per address (password guessing), and changes per person per minute (a stuck script or misuse). */
+const SIGN_IN_ATTEMPTS = { limit: 30, windowMs: 15 * 60_000 }
+const CHANGES_PER_MINUTE = 120
+
+function tooMany(retryAfter: number, message: string): NextResponse {
+  return NextResponse.json({ error: message }, { status: 429, headers: { 'retry-after': String(retryAfter) } })
+}
+
 export async function middleware(request: NextRequest) {
   const password = process.env.SITE_PASSWORD
   const { pathname, search } = request.nextUrl
+
+  // Rate limits, before anything else (they apply whether or not the site has a password).
+  if (request.method === 'POST' && (pathname === '/api/auth/callback/credentials' || pathname === ACCESS_PATH)) {
+    const limited = hit(`signin:${pathname}:${clientAddress(request.headers)}`, SIGN_IN_ATTEMPTS.limit, SIGN_IN_ATTEMPTS.windowMs)
+    if (!limited.ok) {
+      if (pathname === ACCESS_PATH) return new NextResponse('Too many attempts. Try again in a few minutes.', { status: 429, headers: { 'retry-after': String(limited.retryAfter) } })
+      return tooMany(limited.retryAfter, 'Too many sign-in attempts. Try again in a few minutes.')
+    }
+  } else if (pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+    // Per signed-in person (their session cookie), else per address.
+    const who = request.cookies.get('__Secure-next-auth.session-token')?.value ?? request.cookies.get('next-auth.session-token')?.value ?? clientAddress(request.headers)
+    const limited = hit(`changes:${who.slice(-32)}`, CHANGES_PER_MINUTE, 60_000)
+    if (!limited.ok) return tooMany(limited.retryAfter, 'That’s a lot of changes in a short time. Wait a minute and try again.')
+  }
   if (!password || OPEN_PATHS.includes(pathname)) return NextResponse.next()
 
   const token = await accessToken(password)

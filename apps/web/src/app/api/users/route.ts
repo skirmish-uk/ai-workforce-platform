@@ -6,6 +6,7 @@ import { hasPermission, canAccessTenant, canAssignRole } from '@ai-workforce/dom
 import { UserRole } from '@prisma/client'
 import { createUserSchema, paginationSchema } from '@ai-workforce/domain'
 import { hash } from 'bcryptjs'
+import { enforcePlanLimit } from '../../../lib/plan-limits'
 
 export async function GET(request: NextRequest) {
   try {
@@ -100,6 +101,9 @@ export async function POST(request: NextRequest) {
     if (existing) {
       return NextResponse.json({ error: 'User with this email already exists' }, { status: 409 })
     }
+
+    const overLimit = await enforcePlanLimit(userRole, validated.tenantId, 'maxTeamMembers')
+    if (overLimit) return overLimit
 
     const passwordHash = await hash(validated.password, 12)
 

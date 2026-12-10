@@ -7,6 +7,7 @@ import { enqueueEmbedDocument } from '@ai-workforce/queue'
 import { UserRole, type Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { MAX_DOCUMENT_CHARS, agentChoiceSchema, readUploadedText, setDocumentAgents, titleFromFileName, type AgentChoice } from './shared'
+import { enforcePlanLimit } from '../../../lib/plan-limits'
 
 export async function GET(request: NextRequest) {
   try {
@@ -81,6 +82,9 @@ export async function POST(request: NextRequest) {
     if (!hasPermission(userRole, 'knowledge:write')) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    const overLimit = await enforcePlanLimit(userRole, session.user.tenantId, 'maxKnowledgeDocuments')
+    if (overLimit) return overLimit
 
     let title: string
     let content: string

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@ai-workforce/auth'
 import { prisma } from '@ai-workforce/db'
-import { hasPermission, canAccessTenant } from '@ai-workforce/domain'
+import { hasPermission, canAccessTenant, canAssignRole } from '@ai-workforce/domain'
 import { UserRole } from '@prisma/client'
 import { createUserSchema, paginationSchema } from '@ai-workforce/domain'
 import { hash } from 'bcryptjs'
@@ -91,6 +91,9 @@ export async function POST(request: NextRequest) {
 
     if (!canAccessTenant(userRole, session.user.tenantId, validated.tenantId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    if (!canAssignRole(userRole, validated.role as UserRole)) {
+      return NextResponse.json({ error: 'You can only add practice managers and reception staff.' }, { status: 403 })
     }
 
     const existing = await prisma.user.findUnique({ where: { email: validated.email } })

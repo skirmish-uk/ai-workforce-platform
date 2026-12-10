@@ -1001,7 +1001,9 @@ class AgentRun {
               text: JSON.stringify({
                 notExecuted: true,
                 duplicate: true,
-                note: `An identical ${toolName} call already succeeded at ${outcome.prior.at.toISOString()}; it was not repeated.`,
+                note: outcome.prior.inProgress
+                  ? `An identical ${toolName} call is already under way (started ${outcome.prior.at.toISOString()}); it was not repeated.`
+                  : `An identical ${toolName} call already succeeded at ${outcome.prior.at.toISOString()}; it was not repeated.`,
               }),
               isError: false,
             }

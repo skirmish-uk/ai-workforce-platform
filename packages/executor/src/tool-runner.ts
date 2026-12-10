@@ -8,6 +8,7 @@ import {
   type ToolRiskProfile,
 } from '@ai-workforce/tools'
 import { findPriorToolExecution, toolIdempotencyKey, type PriorExecution } from './safety'
+import { claimToolCall, settleToolCall } from './claims'
 
 /** Replaces credential lookup + adapter execution (tests, sandboxes). Must honour timeoutMs itself if it cares. */
 export type ToolExecutorFn = (registered: RegisteredTool, input: unknown, ctx: { tenantId: string; timeoutMs: number; agentId?: string }) => Promise<unknown>
@@ -124,19 +125,41 @@ export async function runAuthorizedTool(
     }
   }
 
+  // The atomic part: claim the call before running it, so a run racing on the identical call
+  // can't run it too (the audit-log check above only sees calls that have already finished).
+  let claimId: string | null = null
+  if (!profile.idempotent) {
+    const claim = await claimToolCall(ctx.tenantId, idempotencyKey, ctx.runId)
+    if (!claim.claimed) {
+      if (claim.state === 'unknown') {
+        const reason = `An identical ${toolName} call at ${claim.at.toISOString()} has an unknown outcome; a human must verify before it is repeated.`
+        await auditToolEvent(ctx, 'AGENT_TOOL_CALL_BLOCKED_UNKNOWN_PRIOR', { ...base, priorRunId: claim.runId })
+        return { kind: 'unknown_outcome', reason, idempotencyKey }
+      }
+      const prior: PriorExecution = { outcome: 'completed', runId: claim.runId ?? undefined, at: claim.at, inProgress: claim.state === 'running' }
+      await auditToolEvent(ctx, 'AGENT_TOOL_CALL_DUPLICATE_SUPPRESSED', { ...base, priorRunId: claim.runId, priorAt: claim.at, inProgress: prior.inProgress })
+      return { kind: 'duplicate_suppressed', prior, idempotencyKey }
+    }
+    claimId = claim.id
+  }
+  const settle = async (status: 'done' | 'failed' | 'unknown') => { if (claimId) await settleToolCall(claimId, status) }
+
   const executor = ctx.executeTool ?? defaultExecutor
   try {
     const output = await withTimeout(executor(registered, input, { tenantId: ctx.tenantId, timeoutMs: ctx.timeoutMs, agentId: ctx.agentId }), ctx.timeoutMs, toolName)
     if (isSandboxResult(output)) {
       // A sandbox connection never touches a real system: record it as simulated, never as done.
       await auditToolEvent(ctx, 'AGENT_TOOL_CALL_SIMULATED', { ...base, output, sandbox: true })
+      await settle('failed') // nothing happened: a real call later isn't a duplicate of it
       return { kind: 'simulated', output, idempotencyKey }
     }
     await auditToolEvent(ctx, 'AGENT_TOOL_CALL', { ...base, output })
+    await settle('done')
     return { kind: 'completed', output, idempotencyKey }
   } catch (error) {
     if (error instanceof ToolTimeoutError) {
       await auditToolEvent(ctx, 'AGENT_TOOL_CALL_UNKNOWN', { ...base, error: error.message })
+      await settle('unknown')
       if (!profile.idempotent) {
         return { kind: 'unknown_outcome', reason: `${error.message}. It is not idempotent, so it will not be retried automatically.`, idempotencyKey }
       }
@@ -144,6 +167,7 @@ export async function runAuthorizedTool(
     }
     const message = safeErrorMessage(error, 'Tool execution failed')
     await auditToolEvent(ctx, 'AGENT_TOOL_CALL_FAILED', { ...base, error: message })
+    await settle('failed')
     return { kind: 'error', message, idempotencyKey }
   }
 }

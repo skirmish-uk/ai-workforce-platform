@@ -995,3 +995,20 @@ model ClientNote {
 
   @@index([clientId, createdAt])
 }
+
+/// One row per non-idempotent tool call (an email, an invite, a new record): claimed before the
+/// call runs, so two runs racing on the identical call can't both execute it (the unique key
+/// decides). packages/executor/src/claims.ts. Replaces check-then-act on the audit log.
+model ToolCallClaim {
+  id             String   @id @default(cuid())
+  tenantId       String
+  idempotencyKey String
+  /// running, done, failed (may be retried), unknown (timed out or crashed: a person checks)
+  status         String   @default("running")
+  runId          String?
+  claimedAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([claimedAt])
+}

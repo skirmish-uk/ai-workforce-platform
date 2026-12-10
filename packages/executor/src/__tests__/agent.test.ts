@@ -352,6 +352,33 @@ describe('loop bounds, retries, cancellation and idempotency', () => {
     assert.equal((await auditRows(f.tenantId, 'AGENT_TOOL_CALL_DUPLICATE_SUPPRESSED')).length, 1)
   })
 
+  test('two runs racing on the identical non-idempotent call: only one executes it', async () => {
+    const f = await fixture({ requiredTools: [CRM_CREATE], permissions: { [CRM_CREATE]: 'AUTOMATIC' }, contract: { ...BASE_CONTRACT, autonomyStage: 'expanded' } })
+    await prisma.evaluation.create({ data: { agentId: f.agentId, name: 'evidence', agentVersion: 1, passed: true, score: 1 } })
+    // Slow enough that both runs pass the audit-log check before either has finished (the old race).
+    const tools = fakeTools(async () => { await new Promise((r) => setTimeout(r, 300)); return { id: 'contact-1' } })
+    const create = () => toolUse([{ name: CRM_CREATE, input: { email: 'race@example.test', firstname: 'Race' } }])
+    const [a, b] = await Promise.all([
+      runAgent(f.agentId, 'create Race', { deps: deps(scriptedLLM([create(), text('Done.')]), tools) }),
+      runAgent(f.agentId, 'create Race', { deps: deps(scriptedLLM([create(), text('Done.')]), tools) }),
+    ])
+    assert.equal(tools.executed.length, 1, 'executed exactly once')
+    const statuses = [a.toolCalls[0].status, b.toolCalls[0].status].sort()
+    assert.deepEqual(statuses, ['completed', 'duplicate_suppressed'])
+  })
+
+  test('a failed non-idempotent call can be tried again', async () => {
+    const f = await fixture({ requiredTools: [CRM_CREATE], permissions: { [CRM_CREATE]: 'AUTOMATIC' }, contract: { ...BASE_CONTRACT, autonomyStage: 'expanded' } })
+    await prisma.evaluation.create({ data: { agentId: f.agentId, name: 'evidence', agentVersion: 1, passed: true, score: 1 } })
+    let fail = true
+    const tools = fakeTools(() => { if (fail) { fail = false; throw new Error('HubSpot is down') } return { id: 'contact-2' } })
+    const create = () => toolUse([{ name: CRM_CREATE, input: { email: 'retry@example.test' } }])
+    await runAgent(f.agentId, 'create', { deps: deps(scriptedLLM([create(), text('Failed.')]), tools) })
+    const again = await runAgent(f.agentId, 'create', { deps: deps(scriptedLLM([create(), text('Done.')]), tools) })
+    assert.equal(tools.executed.length, 2)
+    assert.equal(again.toolCalls[0].status, 'completed')
+  })
+
   test('a timed-out non-idempotent call escalates and is never blindly retried', async () => {
     const f = await fixture({
       requiredTools: [CRM_CREATE],

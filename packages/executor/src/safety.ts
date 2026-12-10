@@ -104,6 +104,8 @@ export interface PriorExecution {
   runId?: string
   at: Date
   output?: unknown
+  /** The identical call is running right now in another run (its claim is held), not finished. */
+  inProgress?: boolean
 }
 
 /**

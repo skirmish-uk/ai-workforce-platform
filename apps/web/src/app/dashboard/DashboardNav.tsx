@@ -67,14 +67,18 @@ export function DashboardNav({
   const pathname = usePathname()
   const { data: session } = useSession()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const headerHidden = useHideOnScrollDown()
-  const scrolled = useScrolled()
+  const menuButtonHidden = useHideOnScrollDown()
   const { advanced, setAdvanced } = useViewMode()
   const waiting = useWaitingCount()
   const { dark, toggle: toggleTheme } = useTheme()
   const [collapsed, setCollapsed] = useCollapsed()
   // Close the menu on a phone after choosing a page.
   useEffect(() => { setSidebarOpen(false) }, [pathname])
+  // While the phone menu is open, the demo guide button steps aside (it would sit on top of it).
+  useEffect(() => {
+    document.body.dataset.menuOpen = sidebarOpen ? 'true' : 'false'
+    return () => { delete document.body.dataset.menuOpen }
+  }, [sidebarOpen])
 
   const user = session?.user
   const tenantName = user?.tenantSlug || 'Platform'
@@ -202,35 +206,21 @@ export function DashboardNav({
 
       {/* Main content */}
       <div className={clsx('motion-safe:transition-[padding] motion-safe:duration-200', collapsed ? 'lg:pl-[6.5rem]' : 'lg:pl-[17.5rem]')}>
-        {/* Top bar */}
-        {/* Invisible at the top of the page; once scrolled, a rounded frosted bar that fades in. */}
-        <header className={clsx('sticky top-0 z-30 h-16 px-3 pt-3 motion-safe:transition-transform motion-safe:duration-200', headerHidden && '-translate-y-[calc(100%+0.75rem)]')}>
-          <div className={clsx(
-            'flex items-center justify-between h-full px-4 sm:px-5 rounded-full motion-safe:transition-[background-color,box-shadow,backdrop-filter] motion-safe:duration-300',
-            scrolled
-              ? 'bg-white/70 dark:bg-neutral-900/60 backdrop-blur-xl shadow-[0_8px_30px_-12px_rgb(15_23_42/0.25)] dark:shadow-[0_8px_30px_-12px_rgb(0_0_0/0.6)]'
-              : 'bg-transparent shadow-none'
-          )}>
-            <button
-              className="lg:hidden p-2 rounded-lg text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open sidebar"
-            >
-              <Menu className="w-6 h-6" />
-            </button>
-
-            <div className="flex-1 lg:flex-none" />
-
-            <div className="flex items-center gap-4">
-              <span className="hidden sm:block text-sm text-neutral-500 dark:text-neutral-400">
-                {user?.email}
-              </span>
-            </div>
-          </div>
-        </header>
+        {/* No top bar: on a phone, one floating button opens the menu (it slides away while scrolling down). */}
+        <button
+          className={clsx(
+            'lg:hidden fixed top-3 left-3 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/80 dark:bg-neutral-900/80 backdrop-blur-xl text-neutral-700 dark:text-neutral-200 shadow-[0_8px_30px_-12px_rgb(15_23_42/0.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 motion-safe:transition-transform motion-safe:duration-200',
+            menuButtonHidden && !sidebarOpen && '-translate-y-20'
+          )}
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Open sidebar"
+          aria-expanded={sidebarOpen}
+        >
+          <Menu className="w-6 h-6" aria-hidden="true" />
+        </button>
 
         {/* Page content */}
-        <main className="p-4 sm:p-6 lg:p-8" role="main">
+        <main className="px-4 pb-4 pt-20 sm:px-6 sm:pb-6 lg:p-8" role="main">
           {children}
         </main>
       </div>
@@ -239,7 +229,7 @@ export function DashboardNav({
 }
 
 /**
- * The top bar gets out of the way once the page is scrolled down past it (more room for a
+ * The phone menu button gets out of the way once the page is scrolled down (more room for a
  * long conversation, e.g. a call with Ava) and comes back after a short scroll up or at the top.
  */
 function useHideOnScrollDown(): boolean {
@@ -349,14 +339,3 @@ function useCollapsed(): [boolean, (v: boolean) => void] {
   return [collapsed, set]
 }
 
-/** True once the page has scrolled away from the very top (the top bar shows its background). */
-function useScrolled(): boolean {
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 8)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [])
-  return scrolled
-}

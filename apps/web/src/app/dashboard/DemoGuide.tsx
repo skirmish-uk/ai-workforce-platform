@@ -44,12 +44,12 @@ export function DemoGuide() {
   return (
     <>
       {!open && (
-        <button onClick={() => setOpen(true)} className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 px-4 py-2.5 text-sm font-medium shadow-lg hover:opacity-90">
+        <button onClick={() => setOpen(true)} className="demo-guide fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 px-4 py-2.5 text-sm font-medium shadow-lg hover:opacity-90">
           <Presentation className="w-4 h-4" aria-hidden="true" />Demo guide <span className="tabular-nums text-xs opacity-70">{done.size}/{STEPS.length}</span>
         </button>
       )}
       {open && (
-        <aside aria-label="Demo guide" className="fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-xl">
+        <aside aria-label="Demo guide" className="demo-guide fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-xl">
           <div className="sticky top-0 flex items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-3">
             <p className="font-semibold text-neutral-900 dark:text-neutral-50 flex items-center gap-2"><Presentation className="w-4 h-4 text-primary-600" aria-hidden="true" />Demo guide</p>
             <div className="flex items-center gap-1">

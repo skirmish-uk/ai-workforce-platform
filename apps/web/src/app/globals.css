@@ -186,3 +186,6 @@
   background-color: var(--liquid-field);
   border-radius: 1.1rem;
 }
+
+/* The demo guide steps aside while the phone menu is open (DashboardNav sets data-menu-open). */
+body[data-menu-open="true"] .demo-guide { display: none; }

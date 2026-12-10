@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkRevisionInvariants, type InvariantInput } from '../workforce/invariants'
 import { selfManagementPolicySchema } from '../workforce/policy'
-import { carryOverCases, mergeSpec, SpecError, suiteOf, type AgentSpec, type SkillInfo } from '../workforce/spec'
+import { carryOverCases, mergeSpec, resolveCaseReferences, SpecError, suiteOf, type AgentSpec, type SkillInfo } from '../workforce/spec'
 import { judgeWatch } from '../workforce/revisions'
 import { BASE_CONTRACT } from './helpers'
 
@@ -85,6 +85,20 @@ test('evaluation cases are append-only, including cases owned by a dropped playb
   // …unless the missing cases are carried over, which the pipeline does automatically.
   const carried = carryOverCases(spec({ skills: [{ skillId: 's2' }] }), [weaker], suiteOf(spec(), [crmSkill]))
   assert.deepEqual(checkRevisionInvariants(input({ candidate: { spec: carried, skills: [weaker] } })).violations, [])
+})
+
+test('a rewritten playbook listing old test cases by name gets the full cases back (11 Dec)', () => {
+  // The manager sees cases by name only; when it rewrote Jordan's playbook it copied them as
+  // { name, category } stubs, which can't run, and the fix failed evaluation with every real case passing.
+  const rewritten = spec({
+    evaluationCases: [{ name: 'b' }],
+    skills: [{ create: { name: 'new', version: '1.0.0', description: 'd', purpose: 'p', instructions: 'i', requiredTools: [], constraints: [], evaluationCases: [{ name: 'a', category: 'normal' }, { name: 'unknown' }] } }],
+  })
+  const resolved = resolveCaseReferences(rewritten, [CASE_A, CASE_B])
+  assert.deepEqual(resolved.evaluationCases, [CASE_B])
+  const created = resolved.skills[0] as { create: { evaluationCases: unknown[] } }
+  // A name matching nothing stays a stub, so evaluation still refuses it.
+  assert.deepEqual(created.create.evaluationCases, [CASE_A, { name: 'unknown' }])
 })
 
 test('risk increases need a human: autonomy, high-risk tools, looser permissions, owner/escalation, privacy, provider, cost cap, scope', () => {

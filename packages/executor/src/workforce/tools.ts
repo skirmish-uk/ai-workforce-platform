@@ -298,6 +298,7 @@ async function inspectAgent(agentId: string, tenantId: string): Promise<Workforc
       output: r.data.status === 'completed' ? redactString(str(r.data.output), 600) : undefined,
     }))
   // Test cases by name only (a revision appends cases; it never needs the old ones' fixtures).
+  // A rewritten playbook may list them by name: resolveCaseReferences restores the full case.
   const caseNames = (cases: unknown) => (Array.isArray(cases) ? cases : []).map((c) => ({ name: (c as { name?: string }).name, category: (c as { category?: string }).category }))
   const evalResults = (evaluation?.results ?? {}) as { cases?: Array<{ name?: string; passed?: boolean; failures?: string[] }> }
   // The evidence comes first and the definition last: the result is capped, and with a long

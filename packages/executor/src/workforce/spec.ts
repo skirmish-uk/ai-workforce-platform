@@ -256,6 +256,31 @@ export function suiteOf(spec: Pick<AgentSpec, 'evaluationCases'>, skills: SkillI
 }
 
 /**
+ * A manager sees existing test cases by name only (platform__inspect_agent keeps its output
+ * short), so a rewritten playbook may list them as `{ name, category }`. Each such reference
+ * to a case in the current suite becomes that full case; a name-only case matching nothing
+ * stays as it is and fails evaluation as unreadable.
+ */
+export function resolveCaseReferences(spec: AgentSpec, currentSuite: unknown[]): AgentSpec {
+  const byName = new Map<string, unknown>()
+  for (const c of currentSuite) {
+    const name = c && typeof c === 'object' ? (c as { name?: unknown }).name : undefined
+    if (typeof name === 'string' && !byName.has(name)) byName.set(name, c)
+  }
+  const resolve = (cases: unknown[]) =>
+    cases.map((c) => {
+      if (!c || typeof c !== 'object' || 'input' in c) return c
+      const name = (c as { name?: unknown }).name
+      return typeof name === 'string' && byName.has(name) ? byName.get(name) : c
+    })
+  return {
+    ...spec,
+    evaluationCases: resolve(spec.evaluationCases),
+    skills: spec.skills.map((ref) => ('create' in ref ? { ...ref, create: { ...ref.create, evaluationCases: resolve(ref.create.evaluationCases) } } : ref)),
+  }
+}
+
+/**
  * Test cases are append-only. Any current case missing from the candidate's
  * suite (e.g. its playbook was dropped or replaced) is carried into the
  * candidate's own cases, so removing a capability that tests still demand

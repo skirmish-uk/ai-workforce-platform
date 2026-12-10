@@ -21,6 +21,7 @@ import {
   skillInfoFromRow,
   SpecError,
   suiteOf,
+  resolveCaseReferences,
   type AgentSpec,
   type SkillInfo,
 } from './spec'
@@ -225,6 +226,7 @@ export async function proposeRevision(params: ProposeRevisionParams): Promise<{ 
     }
     try {
       let spec = mergeSpec(current?.spec ?? null, changes.data, params.addEvaluationCases ?? [], defaults)
+      if (current) spec = resolveCaseReferences(spec, suiteOf(current.spec, current.skills))
       const loaded = await loadSkillInfos(params.tenantId, spec.skills)
       if (loaded.errors.length) throw new RevisionError('Invalid playbooks', 'INVALID', loaded.errors)
       const newest = newestPlaybooks(spec, loaded.skills)

@@ -1,7 +1,7 @@
 'use client'
 
 import { useSession } from 'next-auth/react'
-import { User, Bell, Shield, Palette, Globe, Database, Key, Trash2, LogOut } from 'lucide-react'
+import { User, Bell, Shield, Palette, Globe, Database, Key, Download, LogOut } from 'lucide-react'
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from '@ai-workforce/ui'
 
 export default function SettingsPage() {
@@ -91,18 +91,25 @@ export default function SettingsPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-red-200 dark:border-red-800">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-red-600 dark:text-red-400 flex items-center gap-2">
-              <Trash2 className="w-5 h-5" />
-              Danger Zone
+            <CardTitle className="flex items-center gap-2">
+              <Download className="w-5 h-5" aria-hidden="true" />
+              Your data
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Once you delete your account, there is no going back. Please be certain.
+              Download everything we hold about your business in one file: patients, appointments, accounts, notes, documents,
+              your AI team and the activity log. Passwords and connection keys are never included.
             </p>
-            <Button variant="destructive" className="w-full">Delete Account</Button>
+            <a href="/api/data-export" download className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-700">
+              <Download className="w-4 h-4" aria-hidden="true" />Download all your data
+            </a>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Only practice managers can download it. To close your account and delete everything, contact us; to remove one
+              patient, use Remove on their page.
+            </p>
           </CardContent>
         </Card>
 

@@ -1,14 +1,14 @@
 'use client'
 
 import { Suspense } from 'react'
-import { Search, MoreVertical, Edit, Trash2, Plus, Building, Users, DollarSign, AlertTriangle, CheckCircle, XCircle } from 'lucide-react'
+import { Search, Trash2, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@ai-workforce/ui'
 import { formatCurrency } from '@ai-workforce/ui'
 import { DataTable, ColumnDef } from '../../../components/data-table'
 import { Badge } from '@ai-workforce/ui'
 import { useEffect, useState } from 'react'
-import { useCached } from '../../../lib/use-cached'
+import { invalidateCached, useCached } from '../../../lib/use-cached'
 
 /** The API address for this list (the page loads it in the browser, through the shared cache). */
 function getTenantsUrl(searchParams: { page?: string; search?: string }): string {
@@ -93,9 +93,7 @@ const columns: ColumnDef<any>[] = [
     header: '',
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
-        <Link href={`/operator/tenants/${row.original.id}`} className="p-2 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300" title="View">
-          <Edit className="w-4 h-4" />
-        </Link>
+        <DeleteBusiness id={row.original.id} name={row.getValue('name')} />
       </div>
     ),
   },
@@ -167,5 +165,25 @@ export default function TenantsPage() {
         )}
       </Suspense>
     </div>
+  )
+}
+
+/**
+ * Deletes a business and everything it holds, after the platform admin types its name. The API
+ * refuses the business they're signed in to.
+ */
+function DeleteBusiness({ id, name }: { id: string; name: string }) {
+  const remove = async () => {
+    const typed = window.prompt(`Delete ${name} and ALL its data (people, patients, accounts, agents, history)? This can't be undone.\n\nType the business's name to confirm:`)
+    if (typed === null) return
+    const res = await fetch(`/api/tenants/${id}?confirm=${encodeURIComponent(typed)}`, { method: 'DELETE' })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) { window.alert(body.error ?? 'Could not delete it'); return }
+    invalidateCached('/api/operator')
+  }
+  return (
+    <button type="button" onClick={() => void remove()} aria-label={`Delete ${name}`} title="Delete this business" className="p-2 rounded-full text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+      <Trash2 className="w-4 h-4" />
+    </button>
   )
 }

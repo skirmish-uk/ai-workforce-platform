@@ -2,7 +2,8 @@
 
 import { use, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Bot, Mail, Pencil, Phone, Sparkles } from 'lucide-react'
+import { ArrowLeft, Bot, Mail, Pencil, Phone, Sparkles, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@ai-workforce/ui'
 import { FetchError, invalidateCached, useCached } from '../../../../lib/use-cached'
 import { Loading, Skeleton } from '../../../../components/Skeleton'
@@ -39,7 +40,7 @@ const TOOL_WORDS: Record<string, string> = {
 /** One patient: contact details, account, appointments, notes, and what the AI team did for them. */
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const { Many } = useTerms()
+  const { Many, one, info } = useTerms()
   const url = `/api/clients/${id}`
   const { data: c, error } = useCached<ClientRecord>(url)
   const [editing, setEditing] = useState(false)
@@ -145,6 +146,43 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
           )}
         </Panel>
       </div>
+
+      {info?.isManager && <RemoveClient id={c.id} name={`${c.firstName} ${c.lastName}`} one={one} />}
+    </div>
+  )
+}
+
+/**
+ * Removes someone completely (practice managers). Records a business must keep (health records,
+ * tax invoices: usually 7 years) are the business's call, so it says so before removing.
+ */
+function RemoveClient({ id, name, one }: { id: string; name: string; one: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const remove = async (confirmOwing = false) => {
+    if (!confirmOwing && !window.confirm(`Remove ${name} and all their appointments, notes and invoices? This can't be undone.\n\nHealth and tax records usually have to be kept for 7 years: only remove someone when you don't need to keep theirs.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/clients/${id}${confirmOwing ? '?confirm=owing' : ''}`, { method: 'DELETE' })
+      const body = await res.json().catch(() => ({}))
+      if (res.status === 409 && body.needsConfirm) {
+        if (window.confirm(body.error)) return void remove(true)
+        return
+      }
+      if (!res.ok) { setError(body.error ?? 'Could not remove them'); return }
+      invalidateCached('/api/clients', '/api/accounts', '/api/records', '/api/reports', '/api/appointments')
+      router.push('/dashboard/clients')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.75rem] bg-red-50/70 dark:bg-red-900/10 px-6 py-4">
+      <p className="text-sm text-red-900 dark:text-red-200">Remove this {one} and everything about them from your records.</p>
+      <Button variant="outline" onClick={() => void remove()} isLoading={busy} className="text-red-700 dark:text-red-300"><Trash2 className="w-4 h-4 mr-2" />Remove {one}</Button>
+      {error && <p role="alert" className="basis-full text-sm text-red-700 dark:text-red-300">{error}</p>}
     </div>
   )
 }

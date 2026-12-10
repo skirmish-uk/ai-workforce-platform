@@ -88,3 +88,24 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   await audit(s, 'CLIENT_UPDATED', 'Client', client.id, { fields: Object.keys(d) })
   return NextResponse.json(client)
 }
+
+/**
+ * DELETE /api/clients/[id] — remove someone completely: their details, appointments, notes,
+ * invoices and payments. Practice managers only. If they still owe money it asks first
+ * (?confirm=owing). The audit row keeps who removed whom and when, not their details.
+ */
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const s = await recordsSession(request)
+  if (s instanceof NextResponse) return s
+  if (!s.isManager) return NextResponse.json({ error: 'Only a practice manager can remove someone.' }, { status: 403 })
+  const { id } = await params
+  const client = await prisma.client.findFirst({ where: { id, tenantId: s.tenantId }, include: { invoices: { select: { amountCents: true, paidCents: true, status: true } } } })
+  if (!client) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const owing = client.invoices.reduce((sum, i) => sum + owingCents(i), 0)
+  if (owing > 0 && request.nextUrl.searchParams.get('confirm') !== 'owing') {
+    return NextResponse.json({ error: `${client.firstName} still owes $${(owing / 100).toFixed(2)}. Remove them anyway?`, owing: dollarsCents(owing), needsConfirm: true }, { status: 409 })
+  }
+  await prisma.client.delete({ where: { id: client.id } })
+  await audit(s, 'CLIENT_REMOVED', 'Client', client.id, { invoices: client.invoices.length, owingCents: owing })
+  return NextResponse.json({ removed: true })
+}

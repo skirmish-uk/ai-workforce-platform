@@ -47,3 +47,9 @@ Demo: **Sarah** adds new patients and notes what she sent; **Casey** finds dupli
 ## Demo data (`packages/db/prisma/seed-records.ts`)
 
 13 fictional patients, six months of appointments (weekdays, Sydney time), 12 invoices (5 overdue, $1,325), payments and notes, all relative to the day the seed runs. Created only while the business has no records, so reseeding never duplicates them; `npm run demo:reset -- --full` starts them again.
+
+## Your data: export and deletion (11 Dec 2026)
+
+- **Download all your data** (Settings, practice managers; `GET /api/data-export`): one JSON file with everything held about the business: people (no password hashes), clients, appointments, invoices, payments, notes, documents, team notes, agents and playbooks, schedules, evaluations, revisions, cases, tasks, approvals, hand-offs, workflows, connections (never their credentials), subscriptions and the activity log (newest 50,000 rows). Audited `DATA_EXPORTED`.
+- **Remove a patient** (their page, practice managers; `DELETE /api/clients/[id]`): deletes them with their appointments, notes, invoices and payments. Asks again if they still owe money (`?confirm=owing`); reminds that health and tax records usually must be kept 7 years. Audited `CLIENT_REMOVED` without their details.
+- **Delete a business** (operator console, Tenants, platform admins; `DELETE /api/tenants/[id]?confirm=<exact name>`): everything goes, its playbooks included; never the business you're signed in to. Recorded as `TENANT_DELETE` in the platform's own log (it was written to the deleted business before, which failed after the deletion had happened).

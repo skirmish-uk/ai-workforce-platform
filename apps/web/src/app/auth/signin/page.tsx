@@ -12,6 +12,7 @@ function SignInForm() {
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
   const error = searchParams.get('error')
+  const created = searchParams.get('created') === '1'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -65,6 +66,11 @@ function SignInForm() {
         </div>
 
         <div className="bg-white/75 dark:bg-neutral-900/60 backdrop-blur-xl rounded-[1.75rem] p-6 sm:p-8 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_10px_30px_-12px_rgb(15_23_42/0.14)]">
+          {created && !error && !formError && (
+            <div role="status" className="mb-6 p-4 bg-primary-50 dark:bg-primary-900/20 rounded-2xl text-primary-800 dark:text-primary-200 text-sm">
+              Your account is ready. Sign in with the email and password you just chose.
+            </div>
+          )}
           {(error || formError) && (
             <div role="alert" className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-2xl text-red-700 dark:text-red-300 text-sm">
               {formError || 'Invalid credentials. Please try again.'}
@@ -158,8 +164,8 @@ function SignInForm() {
 
         <p className="mt-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
           Don&apos;t have an account?{' '}
-          <Link href="/" className="text-primary-600 hover:text-primary-500 font-medium">
-            Find out more
+          <Link href="/auth/signup" className="text-primary-600 hover:text-primary-500 font-medium">
+            Try it free
           </Link>
         </p>
       </div>

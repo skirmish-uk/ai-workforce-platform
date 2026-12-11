@@ -48,6 +48,7 @@ interface Subscription {
   currentPeriodEnd: string
   cancelAtPeriodEnd: boolean
   canceledAt: string | null
+  trialEnd?: string | null
   plan: {
     id: string
     name: string
@@ -232,8 +233,8 @@ export default function BillingPage() {
                       </p>
                     </div>
                     <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">Next Billing</p>
-                      <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{formatDate(subscription.currentPeriodEnd)}</p>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{subscription.status === 'trial' ? 'Free trial ends' : 'Next Billing'}</p>
+                      <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{formatDate(subscription.status === 'trial' && subscription.trialEnd ? subscription.trialEnd : subscription.currentPeriodEnd)}</p>
                     </div>
                   </div>
 

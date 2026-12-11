@@ -30,8 +30,8 @@ export default async function HomePage() {
               Sign in
             </Link>
             <ThemeToggle />
-            <Link href="/auth/signin" className="hidden sm:inline-flex px-5 py-2 bg-primary-600 text-white text-sm font-medium rounded-full hover:bg-primary-700 transition-colors">
-              Get started
+            <Link href="/auth/signup" className="hidden sm:inline-flex px-5 py-2 bg-primary-600 text-white text-sm font-medium rounded-full hover:bg-primary-700 transition-colors">
+              Try it free
             </Link>
           </nav>
         </div>

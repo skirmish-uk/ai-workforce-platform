@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@ai-workforce/auth'
 import { prisma } from '@ai-workforce/db'
 import { hasPermission, canAccessTenant, UserRole } from '@ai-workforce/billing'
-import { createSubscription, getSubscriptionByTenant, cancelSubscription, resumeSubscription, changePlan, SubscriptionStatus, BillingInterval, createSubscriptionSchema } from '@ai-workforce/billing'
+import { getPlanById, getPlanByTier, PlanTier, createSubscription, getSubscriptionByTenant, cancelSubscription, resumeSubscription, changePlan, SubscriptionStatus, BillingInterval, createSubscriptionSchema } from '@ai-workforce/billing'
 
 export async function GET(request: NextRequest) {
   try {
@@ -24,7 +24,22 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ subscription: null })
     }
 
-    return NextResponse.json(subscription)
+    // The shape the billing page reads (it never showed a subscription before 11 Dec): the plan
+    // as an object (stored as "growth" or "plan_growth"), status and interval in lower case.
+    const plan =
+      (await getPlanById(subscription.plan)) ??
+      (await getPlanById(`plan_${subscription.plan}`)) ??
+      (await getPlanByTier(String(subscription.planTier).toLowerCase() as PlanTier))
+    return NextResponse.json({
+      subscription: {
+        ...subscription,
+        planId: plan?.id ?? subscription.plan,
+        planTier: String(subscription.planTier).toLowerCase(),
+        status: String(subscription.status).toLowerCase(),
+        interval: String(subscription.interval).toLowerCase(),
+        plan,
+      },
+    })
   } catch (error) {
     console.error('Error fetching subscription:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

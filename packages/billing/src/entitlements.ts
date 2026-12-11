@@ -59,8 +59,12 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
     }
   }
 
-  // Get plan details from plan
-  const plan = await getPlanById(subscription.plan)
+  // Subscriptions store the plan as "growth" (seed, Stripe metadata) or "plan_growth"; the tier is
+  // the fallback. Matching only the id found nothing, so no limit applied at all (found 11 Dec).
+  const plan =
+    (await getPlanById(subscription.plan)) ??
+    (await getPlanById(`plan_${subscription.plan}`)) ??
+    (await getPlanByTier(String((subscription as { planTier?: string }).planTier ?? subscription.plan).toLowerCase() as PlanTier))
   if (!plan) return null
 
   return {
@@ -80,9 +84,10 @@ async function getCurrentUsage(tenantId: string): Promise<any> {
     integrations,
     teamMembers,
   ] = await Promise.all([
-    prisma.agent.count({ where: { tenantId } }),
+    prisma.agent.count({ where: { tenantId, isCandidate: false } }),
     prisma.workflow.count({ where: { tenantId } }),
-    prisma.skill.count({ where: { tenantId: { not: null } } }), // custom skills only
+    // This business's own playbooks (it counted every business's before 11 Dec).
+    prisma.skill.count({ where: { tenantId } }),
     prisma.knowledgeDocument.count({ where: { tenantId } }),
     prisma.integration.count({ where: { tenantId, isActive: true } }),
     prisma.user.count({ where: { tenantId } }),
@@ -232,4 +237,27 @@ export async function getUpgradeRecommendation(tenantId: string): Promise<{ reco
     reason: `${highUsage.length} resource(s) at 80%+ capacity`,
     suggestedTier: tiers[currentIndex + 1],
   }
+}
+const LIMIT_WORDS: Partial<Record<MeasurableResource, [string, string]>> = {
+  maxAgents: ['agent', 'agents'],
+  maxTeamMembers: ['staff login', 'staff logins'],
+  maxKnowledgeDocuments: ['document', 'documents'],
+  maxWorkflows: ['workflow', 'workflows'],
+  maxSkills: ['playbook', 'playbooks'],
+}
+
+/**
+ * Whether the business's plan has room for `quantity` more of something, as a sentence a person
+ * can act on when it doesn't ("Your Starter plan includes 5 agents and you have 5…"); null when it
+ * does. Only adding is limited: nothing already there is switched off when a plan is smaller.
+ */
+export async function planLimitMessage(tenantId: string, resource: MeasurableResource, quantity = 1): Promise<string | null> {
+  const entitlements = await getTenantEntitlements(tenantId)
+  if (!entitlements) return null // no plan to apply (e.g. the platform's own tenant)
+  const limit = entitlements.limits[resource]
+  if (typeof limit !== 'number' || limit === -1) return null
+  const current = entitlements.currentUsage[resource] ?? 0
+  if (current + quantity <= limit) return null
+  const [one, many] = LIMIT_WORDS[resource] ?? [resource, resource]
+  return `Your ${entitlements.plan.name} plan includes ${limit} ${limit === 1 ? one : many}, and you have ${current}. Remove one, or ask about a bigger plan.`
 }

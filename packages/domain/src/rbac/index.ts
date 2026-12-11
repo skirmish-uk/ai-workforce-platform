@@ -66,7 +66,7 @@ const ROLE_PERMISSIONS: Record<Role, PermissionAction[]> = {
   ],
   CUSTOMER_ADMIN: [
     'tenant:read',
-    'user:read', 'user:write', 'user:invite',
+    'user:read', 'user:write', 'user:invite', 'user:delete',
     'agent:read', 'agent:write', 'agent:deploy',
     'skill:read', 'skill:write',
     'knowledge:read', 'knowledge:write', 'knowledge:delete',
@@ -87,6 +87,17 @@ const ROLE_PERMISSIONS: Record<Role, PermissionAction[]> = {
     'integration:read',
     'audit:read',
   ],
+}
+
+/**
+ * Which roles a person may give to others. A business's own admin manages only its own staff
+ * roles: giving out a platform role from inside a business would let it see every business.
+ */
+export function canAssignRole(actorRole: Role, role: Role): boolean {
+  if (actorRole === 'PLATFORM_ADMIN') return true
+  if (actorRole === 'PLATFORM_OPERATOR') return role !== 'PLATFORM_ADMIN'
+  if (actorRole === 'CUSTOMER_ADMIN') return role === 'CUSTOMER_ADMIN' || role === 'CUSTOMER_STAFF'
+  return false
 }
 
 export function getPermissionsForRole(role: Role): PermissionAction[] {

@@ -1,21 +1,22 @@
+'use client'
+
 import { Suspense } from 'react'
 import { Search, Bot, Zap, Brain, MoreVertical, Edit, Trash2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@ai-workforce/ui'
 import { DataTable } from '../../../components/data-table'
 import { Badge } from '@ai-workforce/ui'
+import { useEffect, useState } from 'react'
+import { useCached } from '../../../lib/use-cached'
 
-async function getAgents(searchParams: { page?: string; search?: string; tenantId?: string }) {
+/** The API address for this list (the page loads it in the browser, through the shared cache). */
+function getAgentsUrl(searchParams: { page?: string; search?: string; tenantId?: string }): string {
   const params = new URLSearchParams()
   if (searchParams.page) params.set('page', searchParams.page)
-  if (searchParams.search) params.set('search', searchParams.search)
+  if (searchParams?.search) params.set('search', searchParams?.search)
   if (searchParams.tenantId) params.set('tenantId', searchParams.tenantId)
   
-  const res = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/operator/agents?${params}`, {
-    cache: 'no-store',
-  })
-  if (!res.ok) return null
-  return res.json()
+  return `/api/operator/agents?${params}`
 }
 
 function AgentsSkeleton() {
@@ -114,8 +115,11 @@ const columns = [
   },
 ]
 
-export default async function AgentsPage({ searchParams }: { searchParams: { page?: string; search?: string; tenantId?: string } }) {
-  const data = await getAgents(searchParams)
+export default function AgentsPage() {
+  // The list's filters come from the address (?page=&search=), read once in the browser.
+  const [searchParams, setSearchParams] = useState<Record<string, string> | null>(null)
+  useEffect(() => { setSearchParams(Object.fromEntries(new URLSearchParams(window.location.search).entries())) }, [])
+  const { data } = useCached<any>(searchParams ? getAgentsUrl(searchParams) : null)
 
   return (
     <div className="space-y-6">
@@ -127,6 +131,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: { pag
       </div>
 
       <Suspense fallback={<AgentsSkeleton />}>
+        {!data && <AgentsSkeleton />}
         {data && (
           <Card>
             <CardHeader>
@@ -137,11 +142,11 @@ export default async function AgentsPage({ searchParams }: { searchParams: { pag
                   <input
                     type="search"
                     placeholder="Search agents..."
-                    defaultValue={searchParams.search || ''}
+                    defaultValue={searchParams?.search || ''}
                     className="pl-10 pr-4 py-2 w-64 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-sm"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
-                        const params = new URLSearchParams(searchParams as any)
+                        const params = new URLSearchParams((searchParams ?? {}) as any)
                         params.set('search', (e.target as HTMLInputElement).value)
                         params.set('page', '1')
                         window.location.href = `/operator/agents?${params.toString()}`
@@ -161,7 +166,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: { pag
                   total: data.meta.total,
                   totalPages: data.meta.totalPages,
                   onPageChange: (page) => {
-                    const params = new URLSearchParams(searchParams as any)
+                    const params = new URLSearchParams((searchParams ?? {}) as any)
                     params.set('page', page.toString())
                     window.location.href = `/operator/agents?${params.toString()}`
                   },

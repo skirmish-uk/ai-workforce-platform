@@ -5,6 +5,7 @@ import { prisma } from '@ai-workforce/db'
 import { hasPermission, canAccessTenant } from '@ai-workforce/domain'
 import { UserRole } from '@prisma/client'
 import { createSkillSchema, paginationSchema } from '@ai-workforce/domain'
+import { enforcePlanLimit } from '../../../lib/plan-limits'
 
 export async function GET(request: NextRequest) {
   try {
@@ -91,6 +92,11 @@ export async function POST(request: NextRequest) {
     })
     if (existing) {
       return NextResponse.json({ error: 'Skill with this name and version already exists' }, { status: 409 })
+    }
+
+    if (tenantId) {
+      const overLimit = await enforcePlanLimit(userRole, tenantId, 'maxSkills')
+      if (overLimit) return overLimit
     }
 
     const skill = await prisma.skill.create({

@@ -11,6 +11,22 @@ const credentialsSchema = z.object({
   tenantSlug: z.string().optional(),
 })
 
+/**
+ * Normalises what a sign-in form sends: emails are trimmed and lower-cased, and an empty
+ * tenant (including the literal "undefined"/"null" that browsers send for a missing form
+ * value) means "no tenant given". That literal made every sign-in with an empty Tenant box
+ * fail as "Invalid credentials".
+ */
+export function normalizeCredentials(raw: Record<string, unknown> | undefined): Record<string, unknown> {
+  const email = typeof raw?.email === 'string' ? raw.email.trim().toLowerCase() : raw?.email
+  const slug = typeof raw?.tenantSlug === 'string' ? raw.tenantSlug.trim() : undefined
+  return {
+    ...raw,
+    email,
+    tenantSlug: slug && slug !== 'undefined' && slug !== 'null' ? slug : undefined,
+  }
+}
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as NextAuthOptions['adapter'],
   session: {
@@ -30,12 +46,17 @@ export const authOptions: NextAuthOptions = {
         tenantSlug: { label: 'Tenant', type: 'text', placeholder: 'demo-agency' },
       },
       async authorize(credentials) {
-        const parsed = credentialsSchema.safeParse(credentials)
+        const parsed = credentialsSchema.safeParse(normalizeCredentials(credentials))
         if (!parsed.success) {
           throw new Error('Invalid credentials')
         }
 
         const { email, password, tenantSlug } = parsed.data
+        // Password guessing against one account, from anywhere: refused for a while after 10
+        // wrong attempts in 15 minutes (per web process; the middleware also limits per address).
+        const failKey = email.trim().toLowerCase()
+        const fails = recentFailures(failKey)
+        if (fails >= MAX_FAILED_SIGN_INS) throw new Error('Too many attempts. Try again in a few minutes.')
 
         const user = await prisma.user.findUnique({
           where: { email },
@@ -43,6 +64,7 @@ export const authOptions: NextAuthOptions = {
         })
 
         if (!user || !user.passwordHash) {
+          recordFailure(failKey)
           throw new Error('Invalid credentials')
         }
 
@@ -53,6 +75,7 @@ export const authOptions: NextAuthOptions = {
 
         const isValid = await compare(password, user.passwordHash)
         if (!isValid) {
+          recordFailure(failKey)
           throw new Error('Invalid credentials')
         }
 
@@ -143,4 +166,23 @@ declare module 'next-auth/jwt' {
     tenantId: string
     tenantSlug: string
   }
+}
+
+const MAX_FAILED_SIGN_INS = 10
+const FAILURE_WINDOW_MS = 15 * 60_000
+const failedSignIns = new Map<string, number[]>()
+
+function recentFailures(key: string): number {
+  const now = Date.now()
+  const kept = (failedSignIns.get(key) ?? []).filter((t) => now - t < FAILURE_WINDOW_MS)
+  if (kept.length) failedSignIns.set(key, kept)
+  else failedSignIns.delete(key)
+  return kept.length
+}
+
+function recordFailure(key: string): void {
+  recentFailures(key)
+  failedSignIns.set(key, [...(failedSignIns.get(key) ?? []), Date.now()])
+  // Bounded: an attacker cycling through made-up emails can't grow this without limit.
+  if (failedSignIns.size > 10_000) failedSignIns.delete(failedSignIns.keys().next().value as string)
 }

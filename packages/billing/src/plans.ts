@@ -83,9 +83,9 @@ export const defaultPlans: Plan[] = [
     priceYearly: 299000, // $2,990 AUD (2 months free)
     currency: 'AUD',
     features: [
-      '1 AI Agent',
+      '5 AI agents',
       'Up to 10 workflows',
-      '5 custom skills',
+      '10 custom skills',
       '100 knowledge documents',
       '5 integrations',
       '2 team members',
@@ -94,9 +94,9 @@ export const defaultPlans: Plan[] = [
       'Email support',
     ],
     limits: {
-      maxAgents: 1,
+      maxAgents: 5,
       maxWorkflows: 10,
-      maxSkills: 5,
+      maxSkills: 10,
       maxKnowledgeDocuments: 100,
       maxIntegrations: 5,
       maxTeamMembers: 2,
@@ -120,9 +120,9 @@ export const defaultPlans: Plan[] = [
     priceYearly: 799000, // $7,990 AUD
     currency: 'AUD',
     features: [
-      'Up to 5 AI Agents',
+      'Up to 20 AI agents',
       'Up to 50 workflows',
-      '20 custom skills',
+      '50 custom skills',
       '1,000 knowledge documents',
       '20 integrations',
       '10 team members',
@@ -132,9 +132,9 @@ export const defaultPlans: Plan[] = [
       'Custom integrations',
     ],
     limits: {
-      maxAgents: 5,
+      maxAgents: 20,
       maxWorkflows: 50,
-      maxSkills: 20,
+      maxSkills: 50,
       maxKnowledgeDocuments: 1000,
       maxIntegrations: 20,
       maxTeamMembers: 10,
@@ -154,8 +154,8 @@ export const defaultPlans: Plan[] = [
     name: 'Enterprise',
     tier: PlanTier.ENTERPRISE,
     description: 'For large organizations with advanced requirements',
-    priceMonthly: 199900, // $1,999 AUD
-    priceYearly: 1999000, // $19,990 AUD
+    priceMonthly: 249900, // $2,499 AUD
+    priceYearly: 2499000, // $24,990 AUD
     currency: 'AUD',
     features: [
       'Unlimited AI Agents',

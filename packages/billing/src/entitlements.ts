@@ -248,7 +248,7 @@ const LIMIT_WORDS: Partial<Record<MeasurableResource, [string, string]>> = {
 
 /**
  * Whether the business's plan has room for `quantity` more of something, as a sentence a person
- * can act on when it doesn't ("Your Growth plan includes 5 agents and you have 8…"); null when it
+ * can act on when it doesn't ("Your Starter plan includes 5 agents and you have 5…"); null when it
  * does. Only adding is limited: nothing already there is switched off when a plan is smaller.
  */
 export async function planLimitMessage(tenantId: string, resource: MeasurableResource, quantity = 1): Promise<string | null> {

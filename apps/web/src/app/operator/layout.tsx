@@ -23,7 +23,7 @@ const adminNavigation = [
   { name: 'Settings', href: '/operator/settings', icon: Settings },
 ]
 
-const iconButton = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors'
+const iconButton = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.06] hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors'
 
 /** The platform operator console, in the same look as the dashboard: a floating rounded menu, no top bar. */
 export default function OperatorLayout({ children }: { children: ReactNode }) {

@@ -44,7 +44,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={label}
       aria-pressed={dark === true}
       onClick={toggle}
-      className={clsx('inline-flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors', className)}
+      className={clsx('inline-flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.06] hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors', className)}
     >
       {dark ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
     </button>

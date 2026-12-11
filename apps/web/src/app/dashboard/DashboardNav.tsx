@@ -1,6 +1,7 @@
 'use client'
 
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
@@ -9,6 +10,7 @@ import { useViewMode } from './view-mode'
 import { useTheme } from '../theme'
 import { useCached } from '../../lib/use-cached'
 import clsx from 'clsx'
+import { cn } from '@ai-workforce/ui'
 
 interface NavItem {
   name: string
@@ -165,8 +167,8 @@ export function DashboardNav({
           </div>
 
           {/* Navigation */}
-          {/* Scrolls inside itself when folded, so labels can't be clipped: they are shown as tooltips outside it. */}
-          <nav className={clsx('flex-1 px-3 py-4 space-y-1', collapsed ? 'lg:overflow-visible overflow-y-auto' : 'overflow-y-auto')} aria-label="Main">
+          {/* Scrolls when the window is too short for it (labels are drawn on top of the page, so they aren't clipped). */}
+          <nav className="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]" aria-label="Main">
             {navigation.filter((item) => item.simple && !item.section).map((item) => <NavLink key={item.name} item={item} pathname={pathname} big={!advanced} collapsed={collapsed} count={item.badge === 'approvals' ? waiting : 0} icon={Icon(item.icon)} />)}
             {Array.from(new Set(navigation.filter((item) => item.simple && item.section).map((item) => item.section!))).map((section) => (
               <div key={section} className="pt-4 space-y-1">
@@ -192,8 +194,9 @@ export function DashboardNav({
           </nav>
 
           {/* Who's signed in, and the settings as icon buttons with labels on hover. */}
-          <div className="p-3 space-y-2">
-            <div className={clsx('flex items-center gap-3 px-3 py-2', collapsed && 'lg:justify-center lg:px-0')}>
+          <div className={clsx('p-3 space-y-2 shrink-0', collapsed && 'lg:space-y-0')}>
+            {/* Folded: no avatar (it only decorates); the name is in the Sign out label. */}
+            <div className={clsx('flex items-center gap-3 px-3 py-2', collapsed && 'lg:hidden')}>
               <div className="w-8 h-8 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center" title={collapsed ? (user?.name || user?.email || '') : undefined}>
                 <User className="w-4 h-4 text-primary-600 dark:text-primary-400" aria-hidden="true" />
               </div>
@@ -202,14 +205,14 @@ export function DashboardNav({
                 {advanced && <p className="text-xs text-neutral-500 dark:text-neutral-400 capitalize">{user?.role?.toLowerCase().replace('_', ' ')}</p>}
               </div>
             </div>
-            <div className={clsx('flex items-center gap-1 px-1', collapsed && 'lg:flex-col lg:px-0')}>
+            <div className={clsx('flex items-center gap-1 px-1', collapsed && 'lg:flex-col lg:gap-0.5 lg:px-0')}>
               <Tip label={dark ? 'Light mode' : 'Dark mode'} side={collapsed ? 'right' : 'above'}>
                 <button onClick={toggleTheme} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark === true} className={iconButton}>
                   {dark ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
                 </button>
               </Tip>
               <Tip label={advanced ? 'Hide advanced options' : 'Show advanced options'} side={collapsed ? 'right' : 'above'}>
-                <button onClick={() => setAdvanced(!advanced)} aria-label={advanced ? 'Hide advanced options' : 'Show advanced options'} aria-pressed={advanced} className={clsx(iconButton, advanced && 'bg-primary-600 text-white hover:bg-primary-700 dark:text-white dark:hover:bg-primary-500')}>
+                <button onClick={() => setAdvanced(!advanced)} aria-label={advanced ? 'Hide advanced options' : 'Show advanced options'} aria-pressed={advanced} className={cn(iconButton, advanced && 'bg-primary-600 text-white hover:bg-primary-700 hover:text-white dark:text-white dark:hover:bg-primary-500 dark:hover:text-white')}>
                   <SlidersHorizontal className="w-5 h-5" aria-hidden="true" />
                 </button>
               </Tip>
@@ -218,7 +221,7 @@ export function DashboardNav({
                   <Settings className="w-5 h-5" aria-hidden="true" />
                 </Link>
               </Tip>
-              <Tip label="Sign out" side={collapsed ? 'right' : 'above'}>
+              <Tip label={collapsed && (user?.name || user?.email) ? `Sign out (${user?.name || user?.email})` : 'Sign out'} side={collapsed ? 'right' : 'above'}>
                 <button onClick={() => signOut({ callbackUrl: '/' })} aria-label="Sign out" className={iconButton}>
                   <LogOut className="w-5 h-5" aria-hidden="true" />
                 </button>
@@ -321,31 +324,55 @@ function NavLink({ item, pathname, icon, big, count, collapsed, countLabel = 'wa
 }
 
 /** A round icon-only button in the menu. */
-const iconButton = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors'
+const iconButton = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.06] hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors'
 
 /**
  * A label that appears on hover or keyboard focus (the button or link it wraps carries the same
  * words as its accessible name, so screen readers don't depend on it). Shown only on devices that
  * can hover or when focused, never covering what it labels.
  */
+/**
+ * A hover/focus label. Drawn on top of the page (a portal, fixed position), so a scrolling menu
+ * can't clip it: the folded menu scrolls on short windows and its labels still show beside it.
+ */
 export function Tip({ label, side, className, wideOnly, children }: { label: string; side: 'right' | 'above' | 'below'; className?: string; wideOnly?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    if (side === 'right') setAt({ x: r.right + 12, y: r.top + r.height / 2 })
+    else if (side === 'above') setAt({ x: r.left + r.width / 2, y: r.top - 8 })
+    else setAt({ x: r.left + r.width / 2, y: r.bottom + 8 })
+  }
+  const hide = () => setAt(null)
+  useEffect(() => {
+    if (!at) return
+    // A label left behind by scrolling would point at the wrong thing.
+    window.addEventListener('scroll', hide, true)
+    return () => window.removeEventListener('scroll', hide, true)
+  }, [at])
   return (
-    <span className={clsx('group/tip relative inline-flex', className)}>
+    <span ref={ref} className={clsx('relative inline-flex', className)} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
       {children}
-      <span
-        role="tooltip"
-        aria-hidden="true"
-        className={clsx(
-          'pointer-events-none absolute z-[60] whitespace-nowrap rounded-full bg-neutral-900/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md opacity-0 scale-95 transition duration-150 dark:bg-white/90 dark:text-neutral-900',
-          'group-hover/tip:opacity-100 group-hover/tip:scale-100 group-focus-within/tip:opacity-100 group-focus-within/tip:scale-100',
-          wideOnly && 'max-lg:hidden',
-          side === 'right' && 'left-full top-1/2 -translate-y-1/2 ml-3',
-          side === 'above' && 'bottom-full left-1/2 -translate-x-1/2 mb-2',
-          side === 'below' && 'top-full left-1/2 -translate-x-1/2 mt-2'
+      {at &&
+        createPortal(
+          <span
+            role="tooltip"
+            aria-hidden="true"
+            style={{ left: at.x, top: at.y }}
+            className={clsx(
+              'pointer-events-none fixed z-[60] whitespace-nowrap rounded-full bg-neutral-900/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md dark:bg-white/90 dark:text-neutral-900 motion-safe:animate-[tipIn_120ms_ease-out]',
+              wideOnly && 'max-lg:hidden',
+              side === 'right' && '-translate-y-1/2',
+              side === 'above' && '-translate-x-1/2 -translate-y-full',
+              side === 'below' && '-translate-x-1/2'
+            )}
+          >
+            {label}
+          </span>,
+          document.body
         )}
-      >
-        {label}
-      </span>
     </span>
   )
 }

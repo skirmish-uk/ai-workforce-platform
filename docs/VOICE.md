@@ -224,3 +224,12 @@ This is scheduled after the first pilot (see the launch plan).
 | `scripts/reindex-knowledge.ts` | Embed documents for semantic search |
 
 Tests: `packages/llm/src/speech.test.ts` (6, stubbed vendors) and `packages/executor/src/__tests__/voice.test.ts` (2).
+
+## Hard calls: limits, names and offensive words (16 Dec 2026)
+
+From two prank test calls (one ran 18 minutes and 45 turns, most of it about a "name"):
+
+- **Call limits** (`CALL_LIMITS`, `callStage()` in `packages/executor/src/voice.ts`): from 8 minutes or 32 caller turns, each turn tells the agent to finish, pass on anything open and end the call; at 10 minutes or 40 turns the call ends with a fixed goodbye without running the model (`call_limit` on the VOICE_TURN row). The length comes from the conversation's first answered turn or the page's timer, whichever is longer. Per agent: `voice.maxCallMinutes` (3–60).
+- **Whole call in view**: the last 8 lines in full, older lines shortened to 160 characters (first 8 and last 16 of them on a very long call). Before, older lines were dropped and Ava told callers she didn't have their name.
+- **Never said aloud**: `offensiveSpeech()` withholds any sentence with a swear word or slur, also spelled out or split up ("Yu-Fuk-in", "F, U, K"); if a whole answer is withheld she says "Let's keep things friendly." Counted as `withheldSentences` on the VOICE_TURN row.
+- **Voice rules** (`VOICE_STYLE`): only a real first name, never one that sounds like a swear word, insult or joke; no nicknames, but keep the real name; two tries for any detail, then move on; decline a pushed request once, then end the call if it continues; one calm warning for abuse, then goodbye.

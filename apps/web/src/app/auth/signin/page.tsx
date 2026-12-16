@@ -5,12 +5,14 @@ import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Loader2, Eye, EyeOff, Building2 } from 'lucide-react'
+import { ThemeToggle } from '../../theme'
 
 function SignInForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
   const error = searchParams.get('error')
+  const created = searchParams.get('created') === '1'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,27 +28,31 @@ function SignInForm() {
 
     try {
       const result = await signIn('credentials', {
-        email,
+        email: email.trim(),
         password,
-        tenantSlug: tenantSlug || undefined,
+        // Only send a tenant when one was typed: an undefined value is sent as the text "undefined".
+        ...(tenantSlug.trim() ? { tenantSlug: tenantSlug.trim() } : {}),
         redirect: false,
       })
 
-      if (result?.error) {
+      if (result?.status === 429 || /too many/i.test(result?.error ?? '')) {
+        setFormError('Too many sign-in attempts. Wait a few minutes, then try again.')
+      } else if (result?.error) {
         setFormError('Invalid credentials. Please check your email, password, and tenant.')
       } else {
         router.push(callbackUrl)
         router.refresh()
       }
     } catch {
-      setFormError('An error occurred. Please try again.')
+      setFormError('Couldn’t sign in just now. Wait a moment and try again.')
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12">
+      <ThemeToggle className="fixed top-4 right-4 bg-white/70 dark:bg-white/10 backdrop-blur-xl shadow-sm" />
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2 mb-6">
@@ -59,9 +65,14 @@ function SignInForm() {
           <p className="text-neutral-600 dark:text-neutral-400 mt-2">Enter your credentials to access your AI employee</p>
         </div>
 
-        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6 sm:p-8 shadow-card">
+        <div className="bg-white/75 dark:bg-neutral-900/60 backdrop-blur-xl rounded-[1.75rem] p-6 sm:p-8 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_10px_30px_-12px_rgb(15_23_42/0.14)]">
+          {created && !error && !formError && (
+            <div role="status" className="mb-6 p-4 bg-primary-50 dark:bg-primary-900/20 rounded-2xl text-primary-800 dark:text-primary-200 text-sm">
+              Your account is ready. Sign in with the email and password you just chose.
+            </div>
+          )}
           {(error || formError) && (
-            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm">
+            <div role="alert" className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-2xl text-red-700 dark:text-red-300 text-sm">
               {formError || 'Invalid credentials. Please try again.'}
             </div>
           )}
@@ -79,7 +90,7 @@ function SignInForm() {
                   value={tenantSlug}
                   onChange={(e) => setTenantSlug(e.target.value)}
                   placeholder="demo-agency"
-                  className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
+                  className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-2xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
                 />
               </div>
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Leave blank for platform admin</p>
@@ -97,7 +108,7 @@ function SignInForm() {
                 placeholder="admin@demo-agency.local"
                 required
                 autoComplete="email"
-                className="w-full px-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
+                className="w-full px-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-2xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
               />
             </div>
 
@@ -113,11 +124,12 @@ function SignInForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full px-4 py-2.5 pr-12 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
+                  className="w-full px-4 py-2.5 pr-12 border border-neutral-300 dark:border-neutral-600 rounded-2xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -128,22 +140,22 @@ function SignInForm() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-full hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Sign in'}
             </button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-neutral-200 dark:border-neutral-800">
+          <div className="mt-6 pt-6 border-t border-neutral-200/60 dark:border-white/10">
             <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center mb-4">Demo accounts:</p>
             <div className="space-y-2 text-sm">
-              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-lg font-mono text-neutral-700 dark:text-neutral-300">
+              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
                 Platform Admin: admin@platform.local / admin123
               </div>
-              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-lg font-mono text-neutral-700 dark:text-neutral-300">
+              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
                 Demo Admin: admin@demo-agency.local / demo123 (tenant: demo-agency)
               </div>
-              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-lg font-mono text-neutral-700 dark:text-neutral-300">
+              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
                 Demo Staff: staff@demo-agency.local / demo123 (tenant: demo-agency)
               </div>
             </div>
@@ -153,7 +165,7 @@ function SignInForm() {
         <p className="mt-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
           Don&apos;t have an account?{' '}
           <Link href="/auth/signup" className="text-primary-600 hover:text-primary-500 font-medium">
-            Request access
+            Try it free
           </Link>
         </p>
       </div>
@@ -167,8 +179,4 @@ export default function SignInPage() {
       <SignInForm />
     </Suspense>
   )
-}
-
-function clsx(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(' ')
 }

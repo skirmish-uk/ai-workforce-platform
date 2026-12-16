@@ -7,6 +7,11 @@ import Link from 'next/link'
 import { Button, Badge, Card, CardContent, CardHeader, CardTitle, CardDescription } from '@ai-workforce/ui'
 import { formatDate, formatCurrency } from '@ai-workforce/ui'
 
+/** Plan prices and invoice amounts are stored in cents. */
+const dollars = (cents: number) => formatCurrency(cents / 100)
+
+interface UsageItem { key: string; label: string; used: number; limit: number }
+
 interface Plan {
   id: string
   name: string
@@ -43,6 +48,7 @@ interface Subscription {
   currentPeriodEnd: string
   cancelAtPeriodEnd: boolean
   canceledAt: string | null
+  trialEnd?: string | null
   plan: {
     id: string
     name: string
@@ -73,6 +79,7 @@ export default function BillingPage() {
   const [plans, setPlans] = useState<Plan[]>([])
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [usage, setUsage] = useState<UsageItem[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [invoicePagination, setInvoicePagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 0 })
 
@@ -119,6 +126,13 @@ export default function BillingPage() {
       console.error('Failed to fetch invoices:', error)
     }
   }
+
+  useEffect(() => {
+    fetch('/api/billing/usage')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => setUsage(b?.data?.items ?? []))
+      .catch(() => setUsage([]))
+  }, [])
 
   useEffect(() => {
     fetchPlans()
@@ -215,12 +229,12 @@ export default function BillingPage() {
                     <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
                       <p className="text-sm text-neutral-500 dark:text-neutral-400">Amount</p>
                       <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">
-                        {formatCurrency(subscription.plan?.priceMonthly || 0)}/{subscription.interval === 'monthly' ? 'mo' : 'yr'}
+                        {dollars(subscription.plan?.priceMonthly || 0)}/{subscription.interval === 'monthly' ? 'mo' : 'yr'}
                       </p>
                     </div>
                     <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">Next Billing</p>
-                      <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{formatDate(subscription.currentPeriodEnd)}</p>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{subscription.status === 'trial' ? 'Free trial ends' : 'Next Billing'}</p>
+                      <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{formatDate(subscription.status === 'trial' && subscription.trialEnd ? subscription.trialEnd : subscription.currentPeriodEnd)}</p>
                     </div>
                   </div>
 
@@ -267,10 +281,34 @@ export default function BillingPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {/* Usage bars would go here */}
+                    {usage === null ? (
                     <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">
-                      Usage tracking coming soon
+                      Loading usage…
                     </p>
+                    ) : usage.length === 0 ? (
+                    <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">Usage isn&apos;t available right now.</p>
+                    ) : (
+                      usage.map((item) => {
+                        const unlimited = item.limit < 0
+                        const share = unlimited ? 0 : Math.min(1, item.used / Math.max(1, item.limit))
+                        const full = !unlimited && item.used >= item.limit
+                        return (
+                          <div key={item.key}>
+                            <div className="flex justify-between text-sm mb-1">
+                              <span className="text-neutral-700 dark:text-neutral-300">{item.label}</span>
+                              <span className={`tabular-nums ${full ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-neutral-500 dark:text-neutral-400'}`}>
+                                {item.used} {unlimited ? '(unlimited)' : `of ${item.limit}`}
+                              </span>
+                            </div>
+                            {!unlimited && (
+                              <div className="h-2 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden" role="progressbar" aria-label={item.label} aria-valuenow={item.used} aria-valuemin={0} aria-valuemax={item.limit}>
+                                <div className={`h-full rounded-full ${full ? 'bg-amber-500' : 'bg-primary-500'}`} style={{ width: `${Math.max(share * 100, item.used > 0 ? 2 : 0)}%` }} />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -311,12 +349,12 @@ export default function BillingPage() {
                   <div className="space-y-2">
                     <div className="flex items-baseline gap-2">
                       <span className="text-4xl font-bold text-neutral-900 dark:text-neutral-50">
-                        {formatCurrency(plan.priceMonthly)}
+                        {dollars(plan.priceMonthly)}
                       </span>
                       <span className="text-neutral-500 dark:text-neutral-400">/mo</span>
                     </div>
                     <div className="text-sm text-neutral-500 dark:text-neutral-400">
-                      {formatCurrency(plan.priceYearly)}/yr (save {Math.round((1 - plan.priceYearly / (plan.priceMonthly * 12)) * 100)}%)
+                      {dollars(plan.priceYearly)}/yr (save {Math.round((1 - plan.priceYearly / (plan.priceMonthly * 12)) * 100)}%)
                     </div>
                   </div>
 
@@ -373,7 +411,7 @@ export default function BillingPage() {
                         }>
                           {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
                         </Badge>
-                        <span className="font-medium tabular-nums">{formatCurrency(invoice.amount)}</span>
+                        <span className="font-medium tabular-nums">{dollars(invoice.amount)}</span>
                         {invoice.hostedInvoiceUrl && (
                           <a href={invoice.hostedInvoiceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary-600 hover:text-primary-500 text-sm">
                             <FileText className="w-4 h-4" />

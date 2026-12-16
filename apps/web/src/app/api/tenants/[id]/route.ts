@@ -101,7 +101,15 @@ export async function DELETE(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    await deleteTenant(id, session.user.id)
+    // Irreversible: the person types the business's name to confirm (?confirm=<name>), and a
+    // platform user can't delete the business they're signed in to.
+    if (id === session.user.tenantId) return NextResponse.json({ error: 'You can’t delete the business you’re signed in to.' }, { status: 400 })
+    const target = await prisma.tenant.findUnique({ where: { id }, select: { name: true } })
+    if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (request.nextUrl.searchParams.get('confirm') !== target.name) {
+      return NextResponse.json({ error: `Type the business's name (${target.name}) to confirm.` }, { status: 400 })
+    }
+    await deleteTenant(id, session.user.id, session.user.tenantId)
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error deleting tenant:', error)

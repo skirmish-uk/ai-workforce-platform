@@ -37,6 +37,11 @@ export const voiceConfigSchema = z
     liveTranscription: z.boolean().optional(),
     /** Short "mm-hm"s while the caller is talking at length (default on; needs live transcription). */
     backchannels: z.boolean().optional(),
+    /**
+     * Longest a call may run, in minutes (default CALL_LIMITS.maxMinutes). Two minutes before it
+     * the agent is told to wrap up; at it the call ends with a polite fixed line.
+     */
+    maxCallMinutes: z.number().int().min(3).max(60).optional(),
     /** Provider voice: an OpenAI voice name, or a Cartesia voice id. */
     voiceId: z.string().min(1).max(100).optional(),
     /**
@@ -84,6 +89,63 @@ export function readVoiceConfig(config: unknown): { voice: VoiceConfig; error?: 
   const parsed = voiceConfigSchema.safeParse(raw ?? {})
   if (parsed.success) return { voice: parsed.data }
   return { voice: { enabled: false }, error: parsed.error.issues.map((i) => `voice.${i.path.join('.')}: ${i.message}`).join('; ') }
+}
+
+/**
+ * How long a call may go on. A caller trying to trip the agent up kept one call going for 18
+ * minutes and 45 turns, most of it about one name (15 Dec). From `wrapUp` the agent is asked to
+ * finish; at the limit the call ends without running the model.
+ */
+export const CALL_LIMITS = { maxMinutes: 10, wrapUpBeforeMinutes: 2, maxCallerTurns: 40, wrapUpTurns: 32 }
+
+export type CallStage = 'normal' | 'wrap_up' | 'over'
+
+/** Where a call stands against its limits, from its length so far and the caller's turns (this one included). */
+export function callStage(elapsedSeconds: number, callerTurns: number, maxCallMinutes = CALL_LIMITS.maxMinutes): CallStage {
+  const max = maxCallMinutes * 60
+  if (elapsedSeconds >= max || callerTurns > CALL_LIMITS.maxCallerTurns) return 'over'
+  if (elapsedSeconds >= max - CALL_LIMITS.wrapUpBeforeMinutes * 60 || callerTurns > CALL_LIMITS.wrapUpTurns) return 'wrap_up'
+  return 'normal'
+}
+
+/** Added to the caller's words once a call is near its limit. */
+export function wrapUpNote(elapsedSeconds: number): string {
+  const minutes = Math.max(1, Math.round(elapsedSeconds / 60))
+  return `[This call has been going for about ${minutes} minutes and must finish now. In this reply: answer briefly if you can, pass anything still open to the team if you have a way to reach the caller (otherwise tell them how to contact the clinic), say a short goodbye and call platform__end_call. Don't ask another question.]`
+}
+
+/** Said when a call reaches its limit: the model isn't run again. */
+export function callOverLine(businessName?: string | null): string {
+  const who = businessName?.trim() ? businessName.trim() : 'the team'
+  return `I'm going to have to leave it there for today. If there's anything else, please get in touch with ${who} directly. Thanks for calling, bye for now!`
+}
+
+/**
+ * Swear words and slurs, also spelled out, hyphenated or split up ("Yu-Fuk-in", "F, U, K"):
+ * never spoken on a call, whatever a caller talks the model into (15 Dec: a caller got Ava to
+ * sound out an obscene "name", and nearly a slur). Deliberately short: words with no innocent
+ * use on a business's phone line, matched at the start of a word.
+ */
+const SEP = "[\\s.,'’\\-_*]*"
+const OFFENSIVE = [
+  ['f', 'u+', 'c?', 'k'],
+  ['c', 'u', 'n', 't'],
+  ['n', 'i', 'g', 'g', '(?:a|ah|as|az|er|uh)'],
+  ['n', 'i', 'g', '(?:a|ah|uh)\\b'],
+  ['s', 'h', 'i', 't'],
+  ['w', 'a', 'n', 'k'],
+  ['b', 'i', 't', 'c', 'h'],
+  ['f', 'a', 'g'],
+  ['r', 'e', 't', 'a', 'r', 'd'],
+  ['w', 'h', 'o', 'r', 'e'],
+  ['s', 'l', 'u', 't'],
+  ['d', 'i', 'c', 'k', 'h', 'e', 'a', 'd'],
+].map((letters) => new RegExp(`(?:^|[^a-z])${letters.join(SEP)}`, 'i'))
+// Hidden inside a made-up "name" ("Yufuken", said back as "you fucking").
+OFFENSIVE.push(/fu+c?k/i)
+
+export function offensiveSpeech(text: string): boolean {
+  return OFFENSIVE.some((pattern) => pattern.test(text))
 }
 
 export function defaultGreeting(agentName: string): string {

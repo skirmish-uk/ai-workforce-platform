@@ -23,6 +23,8 @@ interface Turn {
   status?: string
   /** This answer came from a look-up (calendar, records): later turns are told it was checked. */
   lookedUp?: boolean
+  /** This turn passed something to a teammate (told to the next turns, so the agent doesn't doubt it). */
+  handedOff?: boolean
   /** Your own recording, kept in this tab only so you can hear what was sent. */
   recordingUrl?: string
   note?: string
@@ -710,7 +712,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
       .slice(-60) // the server shows the last 8 in full and older ones shortened, with what they did (outcome)
       // What a turn did, not only what was said: without it the agent took its own "I've passed
       // it on" for a promise and handed the same request over again every turn (26 Oct).
-      .map((t) => ({ who: t.who === 'you' ? 'caller' : 'agent', text: t.text, outcome: t.who === 'agent' && (t.status === 'escalated' || t.status === 'approval_required') ? t.status : t.who === 'agent' && t.lookedUp ? 'looked_up' : undefined }))
+      .map((t) => ({ who: t.who === 'you' ? 'caller' : 'agent', text: t.text, outcome: t.who === 'agent' && (t.status === 'escalated' || t.status === 'approval_required') ? t.status : t.who === 'agent' && t.handedOff ? 'handed_off' : t.who === 'agent' && t.lookedUp ? 'looked_up' : undefined }))
     const form = new FormData()
     form.append('history', JSON.stringify(history))
     form.append('conversationId', conversationId.current)
@@ -1208,7 +1210,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
           const line = pending.slice(0, newline).trim()
           pending = pending.slice(newline + 1)
           if (!line) continue
-          const event = JSON.parse(line) as { type: string; transcript?: string; runId?: string | null; rate?: number; text?: string; data?: string; ttsError?: string; status?: string; endCall?: boolean; lookedUp?: boolean } & Partial<WordTimes>
+          const event = JSON.parse(line) as { type: string; transcript?: string; runId?: string | null; rate?: number; text?: string; data?: string; ttsError?: string; status?: string; endCall?: boolean; lookedUp?: boolean; handedOff?: boolean } & Partial<WordTimes>
           if (event.type === 'heard') {
             clearPartial()
             if (event.rate) rate.current = event.rate
@@ -1234,6 +1236,7 @@ export function VoicePanel({ agentId, agentName, onShowRun, onTurnDone }: { agen
               ...t,
               status: event.status,
               lookedUp: event.lookedUp === true,
+              handedOff: event.handedOff === true,
               runId: event.runId ?? t.runId,
               text: t.text || '(no answer)',
               // Said out loud as a short apology; written here too, so a failed answer never looks like silence.

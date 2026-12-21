@@ -7,7 +7,8 @@
  *   npm run demo:reset -- --full --skip-embed   # don't call OpenAI to re-embed documents
  *
  * Default ("activity") reset removes everything a demo leaves behind: runs and their audit
- * trail, approvals, hand-offs, notification records, team cases, learned memories, workflow runs, open/failed revisions, sandbox candidates, queued jobs, and
+ * trail, approvals, hand-offs, notification records, team cases, learned memories, workflow runs, the practice
+ * records (reseeded so their dates are relative to today again), open/failed revisions, sandbox candidates, queued jobs, and
  * anything created during the demo (agents, workflows, documents, users without a "demo-"
  * seed id). Promoted revisions stay, so Sarah keeps her current version and playbook and the
  * Improvements page keeps its history. The exception is Jordan, whose flaw is staged for the
@@ -162,6 +163,9 @@ async function main(): Promise<void> {
       ['deployments', () => prisma.deployment.deleteMany({ where: { agentId: { in: keptAgents } } }), () => prisma.deployment.count({ where: { agentId: { in: keptAgents } } })],
       ['schedules added during demos', () => prisma.schedule.deleteMany({ where: { agentId: { in: keptAgents }, NOT: { id: { startsWith: 'demo-' } } } }), () => prisma.schedule.count({ where: { agentId: { in: keptAgents }, NOT: { id: { startsWith: 'demo-' } } } })],
       ['documents added during demos', () => prisma.knowledgeDocument.deleteMany({ where: { tenantId, NOT: { id: { startsWith: 'demo-' } } } }), () => prisma.knowledgeDocument.count({ where: { tenantId, NOT: { id: { startsWith: 'demo-' } } } })],
+      // Seeded relative to the day they were made: refreshed so "today", "next week" and "overdue" stay true.
+      ['practice payments (reseeded with fresh dates)', () => prisma.clientPayment.deleteMany({ where: { tenantId } }), () => prisma.clientPayment.count({ where: { tenantId } })],
+      ['patients, appointments, invoices and notes (reseeded with fresh dates)', () => prisma.client.deleteMany({ where: { tenantId } }), () => prisma.client.count({ where: { tenantId } })],
       ['incidents', () => prisma.incident.deleteMany({ where: { tenantId } }), () => prisma.incident.count({ where: { tenantId } })],
       ['change requests', () => prisma.changeRequest.deleteMany({ where: { tenantId } }), () => prisma.changeRequest.count({ where: { tenantId } })],
       ['users added during demos', () => prisma.user.deleteMany({ where: { tenantId, email: { notIn: SEEDED_USERS } } }), () => prisma.user.count({ where: { tenantId, email: { notIn: SEEDED_USERS } } })],

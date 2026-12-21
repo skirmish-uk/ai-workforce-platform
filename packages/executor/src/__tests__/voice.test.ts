@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CALL_LIMITS, callOverLine, callStage, defaultGreeting, offensiveSpeech, readVoiceConfig, savedVoices, spokenReply, validateNewAgentVoice, wrapUpNote } from '../voice'
+import { CALL_LIMITS, callOverLine, callStage, defaultGreeting, offensiveSpeech, readVoiceConfig, selfTalk, savedVoices, spokenReply, validateNewAgentVoice, wrapUpNote } from '../voice'
 
 test('voice config: off by default, cloned voices need recorded consent, greetings must disclose AI', () => {
   assert.equal(readVoiceConfig({}).voice.enabled, false)
@@ -75,4 +75,27 @@ test('a call is asked to wrap up two minutes before its limit and ends at it (15
   assert.match(wrapUpNote(8 * 60), /about 8 minutes.*platform__end_call/)
   assert.match(callOverLine('Demo Family Dental'), /Demo Family Dental directly/)
   assert.equal(readVoiceConfig({ voice: { enabled: true, maxCallMinutes: 15 } }).voice.maxCallMinutes, 15)
+})
+
+test('the model talking to itself is not spoken, and ordinary answers are (21 Dec)', () => {
+  for (const said of [
+    'There\'s a problem with what I said earlier: I offered times without a real calendar check showing after-school slots, and the booking itself is still with the team, so I should pass on Emma\'s details properly before she goes.',
+    'Since Emma is saying goodbye, I\'ll hand the booking request to the team now so it\'s recorded, then say goodbye.',
+    'The caller wants a check-up next week.',
+    'Let me re-check the calendar before answering.',
+    "Hand-off to Riley was described in the earlier reply, but I don't see a confirmed hand-off result in this conversation.",
+    'To be accurate, I should make sure the request is actually passed on before saying goodbye.',
+    "I'll pass David's 2pm emergency request to the team now.",
+    "I'm passing David's booking request to the team, since I can't book appointments myself.",
+  ]) assert.equal(selfTalk(said), true, said)
+  for (const said of [
+    'Thanks for calling. Have a great day!',
+    "I'm sorry, David, I can't book appointments myself, but I'll pass your 2 o'clock request to the team.",
+    'Since you are in pain, the best thing is to come in today.',
+    'Let me check the calendar for you now.',
+    "Children's check-ups are $120 each.",
+    'Is there anything else I can help with?',
+    "I'll pass your details to the team so they can confirm the booking with you.",
+    "I'll pass Dr Nguyen your question.",
+  ]) assert.equal(selfTalk(said), false, said)
 })

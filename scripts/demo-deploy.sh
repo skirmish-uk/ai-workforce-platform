@@ -22,6 +22,8 @@ case "${1:-up}" in
   reset-demo) dc run --rm --no-deps setup sh -c "npx tsx scripts/reset-demo.ts ${2:-}" && dc restart worker ;;
   # Self-repair moment: Jordan's three flagged runs (DEMO.md). Run after reset-demo, 10+ min before.
   stage-repair) dc run --rm --no-deps setup sh -c "npx tsx scripts/stage-repair.ts" ;;
+  # A believable morning's work for the showcase (four team cases). After stage-repair's fix is live.
+  warm-demo) dc run --rm --no-deps setup sh -c "npx tsx scripts/warm-demo.ts" ;;
   # Every agent's test suite on the real model (dry runs), recorded as evaluations; extra args pass through.
   evaluate) shift; dc run --rm --no-deps setup sh -c "npx tsx scripts/evaluate-team.ts $*" ;;
   # Backups (scripts/ops/backup.sh): one now, restore the latest into a scratch database and check it, list, logs.
@@ -29,5 +31,5 @@ case "${1:-up}" in
   restore-test) dc exec backup sh /ops/backup.sh restore-test ;;
   backups) dc exec backup sh -c 'ls -lh /backups' ;;
   backup-logs) dc logs --tail=50 backup monitor ;;
-  *) echo "usage: $0 up|logs|ps|down|restart|reset-demo|stage-repair|evaluate|backup-now|restore-test|backups|backup-logs"; exit 1 ;;
+  *) echo "usage: $0 up|logs|ps|down|restart|reset-demo|stage-repair|warm-demo|evaluate|backup-now|restore-test|backups|backup-logs"; exit 1 ;;
 esac

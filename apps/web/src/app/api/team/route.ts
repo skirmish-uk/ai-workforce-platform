@@ -110,6 +110,8 @@ export async function GET(request: NextRequest) {
             metrics: {
               runs: m.runs,
               completionRate: round(m.completionRate),
+              // Its part done: finished, or done and waiting for a person's OK (what most demo work ends as).
+              doneRate: m.runs ? round(((m.byStatus.completed ?? 0) + (m.byStatus.approval_required ?? 0)) / m.runs) : null,
               escalationRate: round(m.escalationRate),
               qualityFlaggedRuns: m.qualityFlaggedRuns,
               rejectionRate: round(m.humanOverrideRate),

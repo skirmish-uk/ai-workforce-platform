@@ -54,7 +54,7 @@ export default function ReportsPage() {
             <Stat label="Owed to you now" value={money(data.money.owingNow)} detail={data.money.overdueNow > 0 ? `${money(data.money.overdueNow)} of it overdue` : 'Nothing overdue'} tone={data.money.overdueNow > 0 ? 'warn' : undefined} />
             <Stat label="Appointments" value={String(data.appointments.total)} detail={`${data.appointments.completed} done · ${data.appointments.booked} booked · ${data.appointments.cancelled} cancelled · ${data.appointments.noShows} didn’t come`} />
             <Stat label={`New ${many}`} value={String(data.newClients)} />
-            <Stat label="Your AI team" value={`${data.aiTeam.jobsDone} jobs`} detail={`${data.aiTeam.calls} phone call${data.aiTeam.calls === 1 ? '' : 's'} answered`} />
+            <Stat label="Your AI team" value={`${data.aiTeam.jobsDone} job${data.aiTeam.jobsDone === 1 ? "" : "s"} done`} detail={`${data.aiTeam.calls} phone call${data.aiTeam.calls === 1 ? '' : 's'} answered`} />
           </div>
           {data.appointments.total === 0 && data.money.received === 0 && <Panel><p className="text-neutral-600 dark:text-neutral-400">Nothing recorded for {label} yet.</p></Panel>}
         </>

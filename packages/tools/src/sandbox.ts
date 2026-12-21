@@ -63,6 +63,21 @@ function offsetMinutes(offset: string): number {
 }
 
 /**
+ * Days the demo clinic is shut: its Christmas break (24 Dec to 1 Jan, as its hours say) and the
+ * national public holidays with their Monday substitutes, so it is never booked on Christmas Day
+ * (21 Dec: the demo ran in Christmas week). Easter and state holidays are left out.
+ */
+function closedForHoliday(y: number, m: number, d: number): boolean {
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  // The demo clinic's own break (its hours: "closed from Christmas Eve until 2 January").
+  if ((m === 12 && d >= 24) || (m === 1 && d === 1)) return true
+  if ((m === 1 && d === 26) || (m === 4 && d === 25)) return true
+  const christmas = new Date(Date.UTC(y, 11, 25)).getUTCDay()
+  if (m === 12 && (d === 27 || d === 28) && (dow === 1 || dow === 2) && [5, 6, 0].includes(christmas)) return true
+  return m === 1 && (d === 2 || d === 3 || d === 27 || d === 28) && dow === 1
+}
+
+/**
  * The calendar as a business sees it: wall-clock days and times in the business's own time zone
  * (Sydney), so "10am" means 10am where the business is, whatever offset the request or the server
  * uses. A request with no offset is read as Sydney time. Starts from the request's timeMin when
@@ -90,7 +105,7 @@ class SandboxCalendar {
     while (days.length < count) {
       cursor.setUTCDate(cursor.getUTCDate() + 1)
       const dow = cursor.getUTCDay()
-      if (dow !== 0 && dow !== 6) days.push({ y: cursor.getUTCFullYear(), m: cursor.getUTCMonth() + 1, d: cursor.getUTCDate() })
+      if (dow !== 0 && dow !== 6 && !closedForHoliday(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, cursor.getUTCDate())) days.push({ y: cursor.getUTCFullYear(), m: cursor.getUTCMonth() + 1, d: cursor.getUTCDate() })
     }
     return days
   }

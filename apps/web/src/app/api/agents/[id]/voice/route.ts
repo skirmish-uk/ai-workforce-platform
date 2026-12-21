@@ -4,7 +4,7 @@ import { authOptions } from '@ai-workforce/auth'
 import { prisma } from '@ai-workforce/db'
 import { safeErrorMessage } from '@ai-workforce/domain'
 import { randomUUID } from 'node:crypto'
-import { callOverLine, callStage, callerWantsToEnd, defaultGreeting, isConversationId, offensiveSpeech, readVoiceConfig, resolveAgentContract, spokenReply, wrapUpNote, type CallStage, type RunAgentResult } from '@ai-workforce/executor'
+import { callOverLine, callStage, callerWantsToEnd, defaultGreeting, isConversationId, offensiveSpeech, readVoiceConfig, resolveAgentContract, selfTalk, spokenReply, wrapUpNote, type CallStage, type RunAgentResult } from '@ai-workforce/executor'
 import { LLMConfigError, MAX_AUDIO_BYTES, MIN_TRANSCRIPT_CONFIDENCE, SPEECH_PCM_RATE, echoesHint, hedged, notEnglishSpeech, soundsLikeEcho, streamSpeech, transcribeAudio, transcriptionHint, ttsProvider } from '@ai-workforce/llm'
 import { draftDecision, enqueueAgentRun, getRedisConnection, requestAgentRunCancel, setDraftDecision, waitForAgentRun } from '@ai-workforce/queue'
 import { callVocabulary, draftKeys, loadAgent } from './shared'
@@ -21,6 +21,8 @@ const OUTCOME_NOTES: Record<string, string> = {
   // Without it the agent doubted its own earlier answer and told the caller "I haven't actually
   // checked the calendar, please disregard those times", then found the same times (10 Dec).
   looked_up: ' [Done: this came from a real look-up on this call; it is correct.]',
+  // Without it the agent doubted a hand-off it had made and said so out loud on the goodbye turn (21 Dec).
+  handed_off: ' [Done: this was passed to a teammate on this call; it has been passed on.]',
 }
 
 /**
@@ -313,6 +315,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         let spokenText = ''
         let withheld = 0
+        let unspoken = 0
+        const spokenSentences = new Set<string>()
         let seq = 0
         let characters = 0
         let ttsModel: string | null = null
@@ -331,6 +335,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           if (!text || forbidden.some((f) => text.toLowerCase().includes(f))) return
           // Nor a swear word or slur, however a caller talked the model into it (15 Dec).
           if (offensiveSpeech(text)) { withheld++; return }
+          // Nor the model talking to itself ("There's a problem with what I said earlier…", 21 Dec).
+          if (!fixed && selfTalk(text)) { unspoken++; return }
+          // Nor the same sentence twice in one answer ("Thanks, Emma." before and after a tool call).
+          if (!fixed && spokenSentences.has(text.toLowerCase())) return
+          spokenSentences.add(text.toLowerCase())
           spokenText = spokenText ? `${spokenText} ${text}` : text
           const n = seq++
           const buffered: Record<string, unknown>[] = []
@@ -494,6 +503,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // call): say goodbye and end the call anyway, as asked.
         // Every sentence was withheld: say something rather than leave the caller in silence.
         if (withheld && !spokenText) say('Let’s keep things friendly. What can I help you with today?', true)
+        if (unspoken && !spokenText) say(callerWantsToEnd(transcript) ? 'Thanks for calling. Have a great day!' : 'Sorry about that. What else can I help you with?', true)
         const closing = result?.endCall !== true && (status === 'escalated' || status === 'approval_required') && callerWantsToEnd(transcript)
         if (closing) say('Thanks for calling. Have a great day!', true)
         const endCall = result?.endCall === true || closing
@@ -504,8 +514,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // endCall: the agent said goodbye; the page hangs up about a second after it finishes speaking.
         // Whether this answer used a look-up (calendar, records), so later turns know it was checked.
         const lookedUp = (result?.toolCalls ?? []).some((c) => !c.toolName.startsWith('platform__'))
-        send({ type: 'done', status, runId, reply: spokenText, endCall, lookedUp, timings })
-        recordTurn(agent, session.user.id, { runId, status, endCall: endCall || undefined, closedAfterHandOff: closing || undefined, withheldSentences: withheld || undefined, callStage: progress.stage === 'normal' ? undefined : progress.stage, confidence, hintRetried, ...sttUsage, ttsCharacters: characters, ttsModel, ttsError, timings })
+        const handedOff = (result?.toolCalls ?? []).some((c) => c.toolName === 'platform__hand_off' && c.status === 'completed')
+        send({ type: 'done', status, runId, reply: spokenText, endCall, lookedUp, handedOff, timings })
+        recordTurn(agent, session.user.id, { runId, status, endCall: endCall || undefined, closedAfterHandOff: closing || undefined, withheldSentences: withheld || undefined, unspokenSentences: unspoken || undefined, said: spokenText.slice(0, 2000) || undefined, callStage: progress.stage === 'normal' ? undefined : progress.stage, confidence, hintRetried, ...sttUsage, ttsCharacters: characters, ttsModel, ttsError, timings })
         if (!closed) controller.close()
       },
       // The page stopped listening (a dropped draft, or the caller hung up).

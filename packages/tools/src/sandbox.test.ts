@@ -54,3 +54,11 @@ test('Outlook tools show the same sample inbox and calendar as the IMAP mailbox 
   assert.equal(sent.sandbox, true)
   assert.equal(sent.result, 'The email would have been sent.')
 })
+
+test('free times skip the clinic\'s Christmas break and public holidays (21 Dec)', () => {
+  const out = sandboxExecute('google-calendar__find_free_time', { timeMin: '2026-12-24T15:00:00+11:00', timeMax: '2027-01-08T17:30:00+11:00' }) as Slots
+  const days = out.slots.map((s) => s.start.slice(0, 10))
+  assert.ok(days.length > 0)
+  for (const closed of ['2026-12-24', '2026-12-25', '2026-12-28', '2026-12-31', '2027-01-01']) assert.ok(!days.includes(closed), `${closed} in ${days}`)
+  assert.equal(days[0], '2027-01-04', 'Sat 2 Jan is not a business day here, so Monday 4 Jan')
+})

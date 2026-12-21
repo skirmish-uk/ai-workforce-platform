@@ -249,7 +249,6 @@ export default function BillingPage() {
                     <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
                       <p className="text-sm text-neutral-500 dark:text-neutral-400">Plan</p>
                       <p className="font-medium">{subscription.plan?.name}</p>
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{subscription.planTier}</p>
                     </div>
                   </div>
 

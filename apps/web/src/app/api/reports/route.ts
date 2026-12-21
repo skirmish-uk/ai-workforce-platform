@@ -25,7 +25,9 @@ export async function GET(request: NextRequest) {
     prisma.clientInvoice.aggregate({ where: { tenantId, issuedAt: inMonth, status: { not: 'void' } }, _sum: { amountCents: true }, _count: true }),
     prisma.clientInvoice.findMany({ where: { tenantId, status: 'open' }, select: { amountCents: true, paidCents: true, status: true, dueAt: true } }),
     prisma.client.count({ where: { tenantId, createdAt: inMonth } }),
-    prisma.auditLog.count({ where: { tenantId, action: 'VOICE_CALL_STARTED', createdAt: inMonth } }),
+    // Calls answered, counted like Home's (one per call, from the turns the agent answered), not calls started.
+    prisma.auditLog.findMany({ where: { tenantId, action: { startsWith: 'AGENT_RUN_' }, createdAt: inMonth, newData: { path: ['trigger'], equals: 'voice' } }, select: { entityId: true, newData: true } })
+      .then((rows) => new Set(rows.map((r) => `${r.entityId}:${(r.newData as { conversationId?: string; runId?: string } | null)?.conversationId ?? (r.newData as { runId?: string } | null)?.runId}`)).size),
     prisma.auditLog.count({ where: { tenantId, action: 'AGENT_RUN_COMPLETED', createdAt: inMonth } }),
     prisma.clientPayment.groupBy({ by: ['method'], where: { tenantId, paidAt: inMonth }, _sum: { amountCents: true } }),
   ])

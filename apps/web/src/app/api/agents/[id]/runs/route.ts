@@ -83,7 +83,14 @@ export async function GET(
       ? await prisma.approval.findMany({ where: { runId: { in: runIds }, tenantId: agent.tenantId }, orderBy: { createdAt: 'asc' }, select: { id: true, runId: true, status: true, action: true, input: true } })
       : []
     const approvalByRun = new Map(approvals.map(({ input, ...a }) => [a.runId, { ...a, material: ((input ?? {}) as { summary?: { material?: unknown } }).summary?.material ?? null }]))
-    const withHandover = <R extends { runId: string }>(r: R) => ({ ...r, handover: handoverByRun.get(r.runId) ?? null, approval: approvalByRun.get(r.runId) ?? null })
+    // A call's answer as the caller heard it (VOICE_TURN.said), not the model's full text, which
+    // can hold lines that were never spoken (voice.ts selfTalk).
+    const voiceRunIds = runs.filter((r) => r.trigger === 'voice').map((r) => r.runId)
+    const turns = voiceRunIds.length
+      ? await prisma.auditLog.findMany({ where: { tenantId: agent.tenantId, entityId: id, action: 'VOICE_TURN', OR: voiceRunIds.map((r) => ({ newData: { path: ['runId'], equals: r } })) }, select: { newData: true } })
+      : []
+    const saidByRun = new Map(turns.map((t) => t.newData as { runId?: string; said?: string } | null).filter((d): d is { runId: string; said: string } => !!d?.runId && typeof d.said === 'string' && !!d.said).map((d) => [d.runId, d.said]))
+    const withHandover = <R extends { runId: string }>(r: R) => ({ ...r, said: saidByRun.get(r.runId) ?? null, handover: handoverByRun.get(r.runId) ?? null, approval: approvalByRun.get(r.runId) ?? null })
     if (grouped) return NextResponse.json({ data: grouped.map((c) => ({ ...c, runs: c.runs.map(withHandover) })) })
     return NextResponse.json({ data: runs.map(withHandover) })
   } catch (error) {

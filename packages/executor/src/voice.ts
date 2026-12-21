@@ -148,6 +148,33 @@ export function offensiveSpeech(text: string): boolean {
   return OFFENSIVE.some((pattern) => pattern.test(text))
 }
 
+/**
+ * A sentence the model wrote to itself rather than to the caller: a correction of an earlier
+ * turn, a plan, or the caller in the third person. On 21 Dec Ava said out loud "There's a problem
+ * with what I said earlier… Since Emma is saying goodbye, I'll hand the booking request to the
+ * team now so it's recorded, then say goodbye." Such sentences are shown in the record, not spoken.
+ */
+const SELF_TALK = [
+  /\bwhat I (said|offered|told \w+) (earlier|before)\b/i,
+  /^there'?s (a|one) (problem|mistake|issue) (with|in) (what|my)\b/i,
+  /\b(the|this) caller\b/i,
+  /\bso (that )?it'?s (recorded|logged|on record)\b/i,
+  /\bthen say (goodbye|bye)\b/i,
+  /^since [A-Z][a-z]+ (is|has|was|wants|said|asked)\b/,
+  /\b(earlier|previous|last) (reply|answer|turn|response)\b/i,
+  /\bin this (conversation|call history|transcript)\b/i,
+  /^to be accurate\b/i,
+  /\bhand-?offs?\b/i,
+  /\b(confirmed|tool) result\b/i,
+  /^I'?(ll| will|'m| am) (now )?(pass|hand|send|give|passing|handing|sending|giving) [A-Z][a-z]+'s\b/,
+  /\b(I need to|I must|I should|let me) (re-?check|reconsider|correct (myself|that|this))\b/i,
+  /\bI should (have )?(passed|handed|checked|offered|pass|hand|check)\b[^.?!]*\b(properly|before (she|he|they) go(es)?)\b/i,
+]
+
+export function selfTalk(text: string): boolean {
+  return SELF_TALK.some((pattern) => pattern.test(text.trim()))
+}
+
 export function defaultGreeting(agentName: string): string {
   const first = agentName.split(/\s+[-–]\s+|\s+/)[0] || 'your assistant'
   return `Hi, I'm ${first}, an AI assistant. How can I help?`

@@ -95,12 +95,30 @@ const NOTES: Array<[string, number, string]> = [
   ['linda', 1, 'Rang to ask about a first visit; very nervous. Said we would email some times.'],
 ]
 
+/**
+ * Days the demo clinic is shut: its Christmas break (24 Dec to 1 Jan, as its hours say) and the
+ * national public holidays with their Monday substitutes, so it is never booked on Christmas Day
+ * (21 Dec: the demo ran in Christmas week). Easter and state holidays are left out.
+ */
+function closedForHoliday(y: number, m: number, d: number): boolean {
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  // The demo clinic's own break (its hours: "closed from Christmas Eve until 2 January").
+  if ((m === 12 && d >= 24) || (m === 1 && d === 1)) return true
+  if ((m === 1 && d === 26) || (m === 4 && d === 25)) return true
+  const christmas = new Date(Date.UTC(y, 11, 25)).getUTCDay()
+  if (m === 12 && (d === 27 || d === 28) && (dow === 1 || dow === 2) && [5, 6, 0].includes(christmas)) return true
+  return m === 1 && (d === 2 || d === 3 || d === 27 || d === 28) && dow === 1
+}
+
 export async function seedPracticeRecords(prisma: PrismaClient, tenantId: string): Promise<void> {
   if (await prisma.client.count({ where: { tenantId } })) return
   const now = Date.now()
   // That day at `hour` o'clock Sydney time (daylight saving included).
+  // The Sydney calendar day `days` from now (not the UTC one: from 1 pm to midnight UTC they
+  // differ, which put "weekday" appointments on Sundays, 21 Dec).
   const at = (days: number, hour = 9) => {
-    const d = new Date(now + days * DAY)
+    const [y, mo, da] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now + days * DAY)).split('-').map(Number)
+    const d = new Date(Date.UTC(y, mo - 1, da, 12))
     const offset = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', timeZoneName: 'longOffset' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT+10:00'
     const hours = Number(/GMT([+-]\d{1,2})/.exec(offset)?.[1] ?? 10)
     d.setUTCHours(hour - hours, 0, 0, 0)
@@ -126,9 +144,14 @@ export async function seedPracticeRecords(prisma: PrismaClient, tenantId: string
     ids.set(p.key, created.id)
   }
   // Appointments fall on weekdays: one that lands on a weekend moves to the Monday.
+  // ...and never on a public holiday: the next open day instead.
   const weekday = (days: number) => {
-    const name = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short' }).format(new Date(now + days * DAY))
-    return name === 'Sat' ? days + 2 : name === 'Sun' ? days + 1 : days
+    for (let n = days; n < days + 10; n++) {
+      const [y, mo, da] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now + n * DAY)).split('-').map(Number)
+      const dow = new Date(Date.UTC(y, mo - 1, da)).getUTCDay()
+      if (dow !== 0 && dow !== 6 && !closedForHoliday(y, mo, da)) return n
+    }
+    return days
   }
   await prisma.clientAppointment.createMany({
     data: APPOINTMENTS.map(([key, days, hour, kind, staffName, durationMinutes, status]) => ({ tenantId, clientId: ids.get(key)!, startsAt: at(weekday(days), hour), kind, staffName, durationMinutes, status })),

@@ -86,6 +86,7 @@ export type HandOffOutcome =
   | { status: 'proposed'; output: Record<string, unknown> }
   | { status: 'denied' | 'error'; output: { error: string } }
 
+/** A call's case is named after what the hand-off is for: the caller's last words were often "thanks, bye" (21 Dec). */
 function caseTitle(text: string): string {
   const first = text.replace(/\s+/g, ' ').trim()
   return first.length > 90 ? `${first.slice(0, 87)}…` : first || 'Team case'
@@ -132,7 +133,7 @@ export async function executeHandOff(input: Record<string, unknown>, ctx: HandOf
     let startedCase: RunTask | undefined
     if (!parent) {
       const teamCase = await tx.teamCase.create({
-        data: { tenantId: ctx.tenantId, title: caseTitle(ctx.input), source: caseSource(ctx.trigger), subject, createdById: ctx.userId ?? null },
+        data: { tenantId: ctx.tenantId, title: caseTitle(ctx.trigger === 'voice' ? `Call: ${reason || brief}` : ctx.input), source: caseSource(ctx.trigger), subject, createdById: ctx.userId ?? null },
       })
       const own = await tx.agentTask.create({
         data: {

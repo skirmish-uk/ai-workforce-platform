@@ -18,7 +18,8 @@
     "demo:reset": "tsx scripts/reset-demo.ts",
     "demo:deploy": "tsx scripts/deploy-demo-team.ts",
     "demo:evaluate": "tsx scripts/evaluate-team.ts",
-    "demo:stage-repair": "tsx scripts/stage-repair.ts"
+    "demo:stage-repair": "tsx scripts/stage-repair.ts",
+    "demo:warm": "tsx scripts/warm-demo.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",

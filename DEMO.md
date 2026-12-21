@@ -222,6 +222,23 @@ npm run demo:reset -- --full    # delete the demo tenant and reseed from scratch
 npm run demo:deploy             # deploy any demo agent that isn't live (the reset does this itself)
 ```
 
+### Showcase preparation (a few hours before an important demo)
+
+On the server, in this order (about 20 minutes, under $0.50):
+
+```bash
+scripts/demo-deploy.sh reset-demo     # clean slate; patients and appointments get fresh dates
+scripts/demo-deploy.sh stage-repair   # Jordan's flaw; Morgan finds and fixes it by itself in ~10 min
+#   wait until Jordan shows "Fixed, being watched" on the Team page
+scripts/demo-deploy.sh warm-demo      # a believable morning: Iris sorts the inbox, Sarah takes a new
+                                      # patient, Penny chases accounts, Riley moves an appointment;
+                                      # routine approvals done, one email of each kind left to approve live
+```
+
+Then make one or two calls to Ava from her page so "Phone calls answered" and her conversation list aren't empty, and play the guided tour once (Demo guide → **Play the guided tour**) so every line is voiced and cached. Don't run `stage-repair` again afterwards: Jordan is already fixed, and Improvements shows the fix as Morgan made it.
+
+The practice records are seeded relative to the day of the reset and skip weekends and national public holidays, so "Coming up" on Home is right for a week or so; reset again for a later demo.
+
 It only touches the `demo-agency` tenant and refuses to run against a non-local database. Promoted upgrades are kept, except Jordan's: Jordan always goes back to the flawed version 1 so the self-repair moment can be shown again. After reseeding, the reset deploys the team again through the same checks as the Deploy button (contract, playbooks with owners and test cases, model key), so every agent shows as **live**; `--no-deploy` leaves them in draft. Deploying changes no permissions or autonomy. Restart the worker afterwards if it was running. Clearing the audit trail also resets the demo tenant's spend toward its cost cap.
 
 ---

@@ -31,6 +31,8 @@ interface Phase { phase: string; at: string; notes: string[] }
 interface DodResult { type: string; passed: boolean; detail: string }
 
 interface Run {
+  /** A call answer as the caller heard it. */
+  said?: string | null
   at: string
   runId: string
   status?: string
@@ -290,6 +292,7 @@ function RunTrace({ run, agentId, focus }: { run: Run; agentId: string; focus?: 
 
 /** What the agent said back in a run, or what happened instead. */
 function answerText(run: Run): string {
+  if (run.said) return run.said
   if (run.output) return run.output
   if (run.clarificationQuestions?.length) return run.clarificationQuestions.join('\n')
   if (run.escalation) return `Handed to ${run.escalation.destination}: ${run.escalation.reason}`
@@ -693,7 +696,7 @@ export default function AgentPage() {
             {newConversationRunning ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Play className="w-4 h-4 mr-2" />}
             {newConversationRunning ? 'Working…' : advanced ? 'Start' : 'Send'}
           </Button>
-          {running && <span className="text-sm text-neutral-500">{running.state === 'active' ? `${firstName} is working on it.` : advanced ? 'Queued. Is the worker process running?' : 'Starting…'}</span>}
+          {running && <span className="text-sm text-neutral-500">{running.state === 'active' ? `${firstName} is working on it.` : advanced ? 'Getting started…' : 'Starting…'}</span>}
         </div>
         {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
         <p className="text-sm text-neutral-500">{advanced ? 'Starts a new conversation; reply to it below to follow up. ' : ''}Anything that contacts people or changes records waits for your OK first.</p>

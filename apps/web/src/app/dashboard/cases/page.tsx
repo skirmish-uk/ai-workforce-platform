@@ -223,12 +223,12 @@ export default function CasesPage() {
             </div>
             <div>
               <label htmlFor="case-brief" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">What needs doing</label>
-              <textarea id="case-brief" value={draft.brief} onChange={(e) => setDraft({ ...draft, brief: e.target.value })} rows={2} maxLength={4000} placeholder="e.g. Ana from Silva Design wants to move her monthly report call to next Thursday." className={field} />
+              <textarea id="case-brief" value={draft.brief} onChange={(e) => setDraft({ ...draft, brief: e.target.value })} rows={2} maxLength={4000} placeholder="e.g. Margaret Wilson rang to move her Thursday check-up to next week, mornings only." className={field} />
             </div>
           </div>
           <Button type="submit" disabled={starting || !draft.agentId || draft.brief.trim().length < 3}>{starting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Play className="w-4 h-4 mr-2" />}Start</Button>
         </form>
-        <p className="text-xs text-neutral-500">Needs the worker process running. The demo connections are sandboxes: emails, bookings and CRM changes are prepared for approval, never really sent.</p>
+        <p className="text-xs text-neutral-500">Anything that contacts a patient or changes a booking waits in “Waiting for you” first. In this demo nothing is really sent.</p>
       </section>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}

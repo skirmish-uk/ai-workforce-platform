@@ -16,7 +16,7 @@ interface TeamAgent {
   model: string
   health: 'healthy' | 'attention' | 'watching' | 'idle' | 'paused'
   reasons: string[]
-  metrics: { runs: number; completionRate: number | null; escalationRate: number | null; qualityFlaggedRuns: number; rejectionRate: number | null; costUsd: number }
+  metrics: { runs: number; completionRate: number | null; doneRate?: number | null; escalationRate: number | null; qualityFlaggedRuns: number; rejectionRate: number | null; costUsd: number }
   openRevision: { id: string; status: string } | null
   lastChange: { at: string; version: number; by: string } | null
 }
@@ -187,7 +187,7 @@ export default function TeamPage() {
             <p className="text-xs text-neutral-500">{m.name.split(' ')[0]} picks the right agent and reports back. Anything that contacts people or changes records still waits for your approval.</p>
           </form>
 
-          {running && <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400" role="status"><Loader2 className="w-4 h-4 animate-spin" />{running.label}… (needs the worker process running)</p>}
+          {running && <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400" role="status"><Loader2 className="w-4 h-4 animate-spin" />{running.label}…</p>}
 
           {result && (
             <div className="rounded-lg bg-neutral-50 dark:bg-neutral-800/50 p-4 space-y-2 text-sm">
@@ -227,11 +227,11 @@ export default function TeamPage() {
               {a.reasons.length > 0 && <ul className="text-xs text-amber-700 dark:text-amber-300 list-disc pl-4">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
               <dl className="grid grid-cols-3 gap-2 text-xs">
                 <div><dt className="text-neutral-500">Runs (7d)</dt><dd className="font-medium tabular-nums">{a.metrics.runs}</dd></div>
-                <div><dt className="text-neutral-500">Completed</dt><dd className="font-medium tabular-nums">{pct(a.metrics.completionRate)}</dd></div>
+                <div><dt className="text-neutral-500" title="Finished, or done and waiting for your OK">Done</dt><dd className="font-medium tabular-nums">{pct(a.metrics.doneRate ?? a.metrics.completionRate)}</dd></div>
                 <div><dt className="text-neutral-500">To a person</dt><dd className="font-medium tabular-nums">{pct(a.metrics.escalationRate)}</dd></div>
                 <div><dt className="text-neutral-500">Flagged</dt><dd className="font-medium tabular-nums">{a.metrics.qualityFlaggedRuns}</dd></div>
                 <div><dt className="text-neutral-500">Rejected</dt><dd className="font-medium tabular-nums">{pct(a.metrics.rejectionRate)}</dd></div>
-                <div><dt className="text-neutral-500">Cost</dt><dd className="font-medium tabular-nums">${a.metrics.costUsd.toFixed(2)}</dd></div>
+                <div><dt className="text-neutral-500">Cost</dt><dd className="font-medium tabular-nums">{a.metrics.costUsd > 0 && a.metrics.costUsd < 0.01 ? 'under 1¢' : `$${a.metrics.costUsd.toFixed(2)}`}</dd></div>
               </dl>
               <p className="text-xs text-neutral-500">
                 {a.openRevision ? <Link href={`/dashboard/improvements#${a.openRevision.id}`} className="underline">A change is {a.openRevision.status === 'AWAITING_APPROVAL' ? 'waiting for your approval' : 'being tested'}</Link>

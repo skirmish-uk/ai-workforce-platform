@@ -188,6 +188,7 @@ test('hand-off: work goes to a teammate as a queued task in a new case; the team
 
   const teamCase = await prisma.teamCase.findFirstOrThrow({ where: { tenantId: f.tenantId }, include: { tasks: { orderBy: { depth: 'asc' } } } })
   assert.equal(teamCase.subject, 'CloudNine')
+  assert.equal(teamCase.title, 'Maria from CloudNine wants a call on Tuesday at 10am')
   assert.equal(teamCase.status, 'OPEN')
   assert.equal(teamCase.tasks.length, 2)
   assert.equal(teamCase.tasks[0].toAgentId, f.agentId)
@@ -209,6 +210,20 @@ test('hand-off: work goes to a teammate as a queued task in a new case; the team
   const after = await prisma.teamCase.findUniqueOrThrow({ where: { id: teamCase.id }, include: { tasks: true } })
   assert.equal(after.status, 'DONE')
   assert.equal(after.tasks.find((t) => t.id === queued[0].id)?.status, 'DONE')
+})
+
+test('hand-off: a case started on a call is named after what it is for, not the caller\'s last words', async () => {
+  const f = await setup(HANDOFF(['*']))
+  const riley = await createAgent(f.tenantId, { contract: BASE_CONTRACT })
+  const llm = scriptedLLM([
+    toolUse([{ name: 'platform__hand_off', input: { toAgentId: riley, brief: 'Book Emma\'s two children for check-ups on Thursday at 3:30pm.', reason: 'Emma wants children\'s check-ups on Thursday' } }], 'Passing it on.'),
+    text('Thanks Emma, the team will confirm. Bye!'),
+  ])
+  const run = await runAgent(f.agentId, 'No, that\'s everything. Thanks so much, bye!', { trigger: 'voice', onTaskQueued: () => {}, deps: { createClient: llm.createClient, sleep: noSleep } })
+  assert.equal(run.status, 'completed', run.error)
+  const teamCase = await prisma.teamCase.findFirstOrThrow({ where: { tenantId: f.tenantId } })
+  assert.equal(teamCase.title, 'Call: Emma wants children\'s check-ups on Thursday')
+  assert.equal(teamCase.source, 'voice')
 })
 
 test('hand-off: only listed teammates, no ping-pong, nothing in test runs, nothing from observe-stage agents', async () => {

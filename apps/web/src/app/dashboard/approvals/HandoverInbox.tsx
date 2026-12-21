@@ -108,11 +108,11 @@ function HandoverCard({ handover: h, onChanged }: { handover: Handover; onChange
         <span className="font-medium text-neutral-900 dark:text-neutral-50">{h.agentName ?? 'An agent'}</span>
         <Badge variant={SEVERITY[h.severity] ?? 'default'} size="sm">{h.severity} priority</Badge>
         <span className="text-neutral-500">{formatDateTime(h.createdAt)}</span>
-        <span className="text-neutral-500">· for {h.destination}</span>
+        {!/(\.(local|test)|@example\.(com|org|net))$/i.test(h.destination) && <span className="text-neutral-500">· for {h.destination}</span>}
       </div>
       <div>
         <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-500">What was asked</h3>
-        <p className="text-sm text-neutral-900 dark:text-neutral-100 whitespace-pre-wrap break-words">{h.task}</p>
+        <p className="text-sm text-neutral-900 dark:text-neutral-100 whitespace-pre-wrap break-words">{callTranscript(h.task, h.agentName)}</p>
       </div>
       <div>
         <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-500">Why the agent handed it over</h3>
@@ -154,4 +154,11 @@ function HandoverCard({ handover: h, onChanged }: { handover: Handover; onChange
       {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
     </article>
   )
+}
+
+/** A call's hand-over carries the call as the agent saw it ("You: …"): show the agent's name there instead. */
+function callTranscript(task: string, agentName: string | null): string {
+  if (!/^The call so far/.test(task)) return task
+  const name = (agentName ?? 'Agent').split(/\s+[-–]\s+/)[0]
+  return task.replace(/^The call so far, most recent last:/, 'The call:').replace(/^You:/gm, `${name}:`)
 }

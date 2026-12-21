@@ -55,6 +55,12 @@ export default async function HomePage() {
               Request a Demo
             </Link>
             <Link
+              href="/auth/signin?callbackUrl=%2Fdashboard%3Ftour%3D1"
+              className="w-full sm:w-auto px-8 py-3.5 bg-white/75 dark:bg-white/10 text-neutral-800 dark:text-neutral-100 text-lg font-medium rounded-full shadow-[0_10px_30px_-12px_rgb(15_23_42/0.2)] hover:bg-white dark:hover:bg-white/15 transition-colors"
+            >
+              Watch the Guided Tour
+            </Link>
+            <Link
               href="/demo"
               className="w-full sm:w-auto px-8 py-3.5 bg-white/75 dark:bg-white/10 text-neutral-800 dark:text-neutral-100 text-lg font-medium rounded-full shadow-[0_10px_30px_-12px_rgb(15_23_42/0.2)] hover:bg-white dark:hover:bg-white/15 transition-colors"
             >

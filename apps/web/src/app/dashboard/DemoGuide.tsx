@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Check, ChevronRight, Presentation, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronRight, Play, Presentation, RotateCcw, X } from 'lucide-react'
+import { START_TOUR_EVENT } from './TourPlayer'
 
 /**
  * The demo script as a checklist (DEMO.md), on every dashboard page of the demo business: each
@@ -56,6 +57,15 @@ export function DemoGuide() {
               <button onClick={() => save(new Set())} aria-label="Start again" className="p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"><RotateCcw className="w-4 h-4" /></button>
               <button onClick={() => setOpen(false)} aria-label="Close" className="p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"><X className="w-4 h-4" /></button>
             </div>
+          </div>
+          <div className="px-4 pt-3">
+            <button
+              onClick={() => { setOpen(false); window.dispatchEvent(new Event(START_TOUR_EVENT)) }}
+              className="w-full min-h-[44px] rounded-full bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 inline-flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            >
+              <Play className="w-4 h-4" aria-hidden="true" />Play the guided tour
+            </button>
+            <p className="mt-1.5 text-xs text-neutral-500 text-center">Ava shows the whole platform by herself, about 5 minutes with sound.</p>
           </div>
           <ol className="p-2">
             {STEPS.map((s, i) => {

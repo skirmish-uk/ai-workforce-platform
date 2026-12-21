@@ -215,3 +215,9 @@ body[data-menu-open="true"] .demo-guide { display: none; }
   --liquid-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -12px rgb(15 23 42 / 0.14);
   --liquid-divider: rgb(15 23 42 / 0.05);
 }
+
+/* Guided tour (dashboard/TourPlayer.tsx): what Ava points at, and the Demo guide out of the way. */
+.tour-spot { outline: 3px solid rgb(14 165 233); outline-offset: 4px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) { .tour-spot { animation: tourSpot 1.6s ease-in-out infinite; } }
+@keyframes tourSpot { 50% { outline-color: rgb(14 165 233 / 0.35); } }
+body[data-tour='on'] .demo-guide { display: none; }

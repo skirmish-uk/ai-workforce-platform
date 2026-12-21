@@ -1,6 +1,7 @@
-import { ReactNode } from 'react'
+import { ReactNode, Suspense } from 'react'
 import { DashboardNav } from './DashboardNav'
 import { DemoGuide } from './DemoGuide'
+import { TourPlayer } from './TourPlayer'
 import { ViewModeProvider } from './view-mode'
 
 // simple: shown in the simple view (the default); the rest appear under "Advanced" (view-mode.tsx).
@@ -39,6 +40,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       >
         {children}
         <DemoGuide />
+        <Suspense fallback={null}><TourPlayer /></Suspense>
       </DashboardNav>
     </ViewModeProvider>
   )

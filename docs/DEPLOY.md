@@ -61,6 +61,17 @@ Three things run inside the stack (added 27 Oct; launch plan "Backups, error tra
 - acme-companion validates over HTTP (`/.well-known/acme-challenge/`). If certificate issuance fails while the domain is proxied with "Always Use HTTPS" on, turn that setting off until the certificate is issued, or use a Cloudflare Origin Certificate instead.
 - Google sign-in (`docs/GOOGLE_CONNECT.md`): add `https://$DOMAIN/api/integrations/google/callback` as an authorised redirect URI.
 
+## Disk space
+
+Every build leaves Docker build cache behind, and the server's disk is shared with other services. On 21 Dec 2026 the disk filled up (build cache 123 GB, plus 173 old demo images of ~2 GB each): Postgres could not start, Redis stopped saving, and the site was down until space was freed. `scripts/demo-deploy.sh up` now removes the previous demo images after each build and warns when less than 10 GB is free. If it warns, clear old build cache (it only makes rebuilds slower; running services are not affected):
+
+```bash
+docker builder prune -f --filter until=48h   # cache older than two days, for every project on the host
+df -h /
+```
+
+Then restart Postgres if it was stopped (`docker restart ai-workforce-demo-postgres-1`) and run `scripts/demo-deploy.sh up` again.
+
 ## Notes
 
 - One image serves web, worker and setup (`Dockerfile`, ~2 GB: dev dependencies stay because the worker runs TypeScript through `tsx`).

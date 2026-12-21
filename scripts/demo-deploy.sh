@@ -11,7 +11,17 @@ cd "$(dirname "$0")/.."
 [ -f .env.production ] || { echo "Missing .env.production (copy .env.production.example)"; exit 1; }
 dc() { docker compose -p ai-workforce-demo -f compose.prod.yml --env-file .env.production "$@"; }
 case "${1:-up}" in
-  up) dc up -d --build --remove-orphans && dc ps ;;
+  # Each build leaves the previous image behind (~2 GB, untagged); 21 Dec they filled the disk and
+  # stopped Postgres. After a build, remove ours (the image whose command starts apps/web), and
+  # warn when the disk is getting full. Other people's images on the host are never touched.
+  up)
+    free=$(df -Pk / | awk 'NR==2 {print int($4/1048576)}')
+    [ "$free" -lt 10 ] && echo "WARNING: only ${free} GB free on /. Builds need ~5 GB; see docs/DEPLOY.md (disk space)."
+    dc up -d --build --remove-orphans && dc ps
+    for id in $(docker images -f dangling=true -q); do
+      docker inspect --format '{{json .Config.Cmd}}' "$id" 2>/dev/null | grep -q 'apps/web' && docker rmi "$id" >/dev/null 2>&1
+    done
+    true ;;
   logs) dc logs -f --tail=100 web worker ;;
   ps) dc ps ;;
   down) dc down ;;

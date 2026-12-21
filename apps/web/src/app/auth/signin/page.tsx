@@ -11,6 +11,7 @@ function SignInForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
+  const wantsTour = callbackUrl.includes('tour=1')
   const error = searchParams.get('error')
   const created = searchParams.get('created') === '1'
 
@@ -23,15 +24,22 @@ function SignInForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    await signInWith(email.trim(), password, tenantSlug.trim())
+  }
+
+  // The demo clinic's own login (DEMO.md; public in the repo, behind the site password).
+  const openDemo = () => signInWith('admin@demo-agency.local', 'demo123', '')
+
+  const signInWith = async (emailValue: string, passwordValue: string, tenant: string) => {
     setFormError('')
     setIsLoading(true)
 
     try {
       const result = await signIn('credentials', {
-        email: email.trim(),
-        password,
+        email: emailValue,
+        password: passwordValue,
         // Only send a tenant when one was typed: an undefined value is sent as the text "undefined".
-        ...(tenantSlug.trim() ? { tenantSlug: tenantSlug.trim() } : {}),
+        ...(tenant ? { tenantSlug: tenant } : {}),
         redirect: false,
       })
 
@@ -61,8 +69,8 @@ function SignInForm() {
             </svg>
             <span className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">AI Workforce</span>
           </Link>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Sign in to your workspace</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-2">Enter your credentials to access your AI employee</p>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Sign in</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-2">Welcome back to your AI team</p>
         </div>
 
         <div className="bg-white/75 dark:bg-neutral-900/60 backdrop-blur-xl rounded-[1.75rem] p-6 sm:p-8 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_10px_30px_-12px_rgb(15_23_42/0.14)]">
@@ -80,7 +88,7 @@ function SignInForm() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="tenantSlug" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                Tenant (optional)
+                Business ID (optional)
               </label>
               <div className="relative">
                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
@@ -89,11 +97,11 @@ function SignInForm() {
                   type="text"
                   value={tenantSlug}
                   onChange={(e) => setTenantSlug(e.target.value)}
-                  placeholder="demo-agency"
+                  placeholder="your-business"
                   className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-2xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
                 />
               </div>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Leave blank for platform admin</p>
+              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Usually not needed: leave it blank</p>
             </div>
 
             <div>
@@ -105,7 +113,7 @@ function SignInForm() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@demo-agency.local"
+                placeholder="you@yourbusiness.com.au"
                 required
                 autoComplete="email"
                 className="w-full px-4 py-2.5 border border-neutral-300 dark:border-neutral-600 rounded-2xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
@@ -146,19 +154,16 @@ function SignInForm() {
             </button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-neutral-200/60 dark:border-white/10">
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center mb-4">Demo accounts:</p>
-            <div className="space-y-2 text-sm">
-              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
-                Platform Admin: admin@platform.local / admin123
-              </div>
-              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
-                Demo Admin: admin@demo-agency.local / demo123 (tenant: demo-agency)
-              </div>
-              <div className="p-3 bg-neutral-50 dark:bg-white/5 rounded-2xl font-mono text-neutral-700 dark:text-neutral-300">
-                Demo Staff: staff@demo-agency.local / demo123 (tenant: demo-agency)
-              </div>
-            </div>
+          <div className="mt-6 pt-6 border-t border-neutral-200/60 dark:border-white/10 text-center">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-3">{wantsTour ? 'No account needed for the tour: it runs in Demo Family Dental, a made-up clinic with a working AI team.' : 'Just looking? Explore Demo Family Dental, a made-up clinic with a working AI team.'}</p>
+            <button
+              type="button"
+              onClick={openDemo}
+              disabled={isLoading}
+              className={`w-full py-3 px-4 rounded-full font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-50 transition-colors ${wantsTour ? 'text-white bg-primary-600 hover:bg-primary-700' : 'text-primary-700 dark:text-primary-200 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50'}`}
+            >
+              {wantsTour ? 'Start the tour' : 'Open the demo clinic'}
+            </button>
           </div>
         </div>
 

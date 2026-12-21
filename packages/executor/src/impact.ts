@@ -66,7 +66,8 @@ type RunData = {
 }
 
 function firstLine(text: string | undefined, max = 140): string {
-  const line = (text ?? '').replace(/\s+/g, ' ').trim()
+  // Record ids agents put in briefs ("Robert King (client id cmxx…)") mean nothing to the owner.
+  const line = (text ?? '').replace(/\s*\(?\b(client|patient|record|invoice) ?id:? ?c[a-z0-9]{20,}\)?/gi, '').replace(/\s+/g, ' ').trim()
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 

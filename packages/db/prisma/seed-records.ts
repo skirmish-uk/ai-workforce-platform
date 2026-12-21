@@ -146,7 +146,7 @@ export async function seedPracticeRecords(prisma: PrismaClient, tenantId: string
   // Appointments fall on weekdays: one that lands on a weekend moves to the Monday.
   // ...and never on a public holiday: the next open day instead.
   const weekday = (days: number) => {
-    for (let n = days; n < days + 10; n++) {
+    for (let n = days; n < days + 30; n++) {
       const [y, mo, da] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now + n * DAY)).split('-').map(Number)
       const dow = new Date(Date.UTC(y, mo - 1, da)).getUTCDay()
       if (dow !== 0 && dow !== 6 && !closedForHoliday(y, mo, da)) return n

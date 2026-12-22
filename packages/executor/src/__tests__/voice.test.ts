@@ -87,6 +87,8 @@ test('the model talking to itself is not spoken, and ordinary answers are (21 De
     'To be accurate, I should make sure the request is actually passed on before saying goodbye.',
     "I'll pass David's 2pm emergency request to the team now.",
     "I'm passing David's booking request to the team, since I can't book appointments myself.",
+    "I'm sorry, David, I need to be careful here: earlier I said I'd passed your request to Riley, but I haven't actually done that yet, and I shouldn't have said it.",
+    'Let me get that sorted properly now.',
   ]) assert.equal(selfTalk(said), true, said)
   for (const said of [
     'Thanks for calling. Have a great day!',

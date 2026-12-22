@@ -169,6 +169,11 @@ const SELF_TALK = [
   /^I'?(ll| will|'m| am) (now )?(pass|hand|send|give|passing|handing|sending|giving) [A-Z][a-z]+'s\b/,
   /\b(I need to|I must|I should|let me) (re-?check|reconsider|correct (myself|that|this))\b/i,
   /\bI should (have )?(passed|handed|checked|offered|pass|hand|check)\b[^.?!]*\b(properly|before (she|he|they) go(es)?)\b/i,
+  /\b(earlier|before) I (said|told you|mentioned)\b/i,
+  /\bI need to be careful here\b/i,
+  /\bI shouldn'?t have said\b/i,
+  /\bI haven'?t actually (done|passed|sent|booked)\b/i,
+  /\blet me (get|sort) (that|this|it) (sorted )?properly\b/i,
 ]
 
 export function selfTalk(text: string): boolean {

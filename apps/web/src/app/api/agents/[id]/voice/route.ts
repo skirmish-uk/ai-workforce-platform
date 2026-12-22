@@ -316,6 +316,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         let spokenText = ''
         let withheld = 0
         let unspoken = 0
+        let afterSelfTalk = false
         const spokenSentences = new Set<string>()
         let seq = 0
         let characters = 0
@@ -336,7 +337,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           // Nor a swear word or slur, however a caller talked the model into it (15 Dec).
           if (offensiveSpeech(text)) { withheld++; return }
           // Nor the model talking to itself ("There's a problem with what I said earlier…", 21 Dec).
-          if (!fixed && selfTalk(text)) { unspoken++; return }
+          // A piece starting in lower case right after one is the rest of that thought ("…, and I can't book.", 22 Dec).
+          if (!fixed && (selfTalk(text) || (afterSelfTalk && /^[a-z]/.test(text)))) { unspoken++; afterSelfTalk = true; return }
+          afterSelfTalk = false
           // Nor the same sentence twice in one answer ("Thanks, Emma." before and after a tool call).
           if (!fixed && spokenSentences.has(text.toLowerCase())) return
           spokenSentences.add(text.toLowerCase())

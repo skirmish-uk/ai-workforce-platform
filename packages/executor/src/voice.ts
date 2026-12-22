@@ -171,6 +171,7 @@ const SELF_TALK = [
   /\bI should (have )?(passed|handed|checked|offered|pass|hand|check)\b[^.?!]*\b(properly|before (she|he|they) go(es)?)\b/i,
   /\b(earlier|before) I (said|told you|mentioned)\b/i,
   /\bI need to be careful here\b/i,
+  /\bthe (earlier|previous|last) turn\b/i,
   /\bI shouldn'?t have said\b/i,
   /\bI haven'?t actually (done|passed|sent|booked)\b/i,
   /\blet me (get|sort) (that|this|it) (sorted )?properly\b/i,

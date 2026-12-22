@@ -70,7 +70,7 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="space-y-4">
               {[
-                { agent: 'Sarah - Sales Assistant', runs: 0, success: 0, avgTime: '0s' },
+                { agent: 'Sarah - Patient Care', runs: 0, success: 0, avgTime: '0s' },
               ].map((a) => (
                 <div key={a.agent} className="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-lg">
                   <div>

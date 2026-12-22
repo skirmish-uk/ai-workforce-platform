@@ -5,6 +5,7 @@ import { prisma } from '@ai-workforce/db'
 import { hasPermission, canAccessTenant } from '@ai-workforce/domain'
 import { UserRole } from '@prisma/client'
 import { createWorkflowSchema, paginationSchema } from '@ai-workforce/domain'
+import { enforcePlanLimit } from '../../../lib/plan-limits'
 
 export async function GET(request: NextRequest) {
   try {
@@ -85,6 +86,9 @@ export async function POST(request: NextRequest) {
     if (!canAccessTenant(userRole, session.user.tenantId, validated.tenantId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    const overLimit = await enforcePlanLimit(userRole, validated.tenantId, 'maxWorkflows')
+    if (overLimit) return overLimit
 
     const workflow = await prisma.workflow.create({
       data: {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@ai-workforce/auth'
 import { prisma } from '@ai-workforce/db'
-import { hasPermission, canAccessTenant } from '@ai-workforce/domain'
+import { hasPermission, canAccessTenant, canAssignRole } from '@ai-workforce/domain'
 import { updateUserSchema } from '@ai-workforce/domain'
 import { hash } from 'bcryptjs'
 import { UserRole } from '@prisma/client'
@@ -88,6 +88,22 @@ export async function PUT(
     if (validated.tenantId && !canAccessTenant(userRole, session.user.tenantId, validated.tenantId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    // Only platform staff move people between businesses.
+    if (validated.tenantId !== undefined && validated.tenantId !== targetUser.tenantId && !userRole.startsWith('PLATFORM_')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    // Nobody can be changed by someone with less authority than their current role, and roles
+    // given out are limited to the giver's own level (a business admin can't create platform admins).
+    if (!canAssignRole(userRole, targetUser.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    if (validated.role !== undefined && validated.role !== targetUser.role) {
+      if (id === session.user.id) return NextResponse.json({ error: 'You can’t change your own role.' }, { status: 400 })
+      if (!canAssignRole(userRole, validated.role as UserRole)) return NextResponse.json({ error: 'You can only give practice manager or reception roles.' }, { status: 403 })
+      if (targetUser.role === 'CUSTOMER_ADMIN' && (await prisma.user.count({ where: { tenantId: targetUser.tenantId, role: 'CUSTOMER_ADMIN' } })) <= 1) {
+        return NextResponse.json({ error: 'Every business needs at least one practice manager.' }, { status: 400 })
+      }
+    }
 
     const updateData: Record<string, unknown> = {}
     if (validated.name !== undefined) updateData.name = validated.name
@@ -157,8 +173,20 @@ export async function DELETE(
     if (id === session.user.id) {
       return NextResponse.json({ error: 'Cannot delete yourself' }, { status: 400 })
     }
+    if (!canAssignRole(userRole, targetUser.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    if (targetUser.role === 'CUSTOMER_ADMIN' && (await prisma.user.count({ where: { tenantId: targetUser.tenantId, role: 'CUSTOMER_ADMIN' } })) <= 1) {
+      return NextResponse.json({ error: 'Every business needs at least one practice manager.' }, { status: 400 })
+    }
 
-    await prisma.user.delete({ where: { id } })
+    try {
+      await prisma.user.delete({ where: { id } })
+    } catch (e) {
+      // Records that point to this person (approvals they decided, notes they wrote) keep them.
+      if ((e as { code?: string }).code === 'P2003') return NextResponse.json({ error: 'This person has history in the system, so they can’t be removed. Change their password to stop them signing in.' }, { status: 409 })
+      throw e
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -167,7 +195,7 @@ export async function DELETE(
         entityId: id,
         tenantId: targetUser.tenantId,
         userId: session.user.id,
-        oldData: targetUser,
+        oldData: { email: targetUser.email, name: targetUser.name, role: targetUser.role },
       },
     })
 

@@ -2,9 +2,10 @@ import { Suspense } from 'react'
 import { Users, Bot, Server, AlertTriangle, DollarSign, TrendingUp, ClipboardList, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@ai-workforce/ui'
 import { formatCurrency } from '@ai-workforce/ui'
+import { internalApi } from '../../lib/internal-api'
 
 async function getStats() {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/operator/stats`, {
+  const res = await internalApi(`/api/operator/stats`, {
     headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
   })

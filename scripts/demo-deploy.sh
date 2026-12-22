@@ -9,7 +9,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env.production ] || { echo "Missing .env.production (copy .env.production.example)"; exit 1; }
-dc() { docker compose -p ai-workforce-demo -f compose.prod.yml --env-file .env.production "$@"; }
+# compose.local.yml (not in git) holds anything specific to one server, e.g. on a server whose own
+# Caddy is the front door: services.web.ports ["127.0.0.1:3000:3000"] (docs/MOVING_SERVERS.md).
+dc() { docker compose -p ai-workforce-demo -f compose.prod.yml $( [ -f compose.local.yml ] && echo "-f compose.local.yml" ) --env-file .env.production "$@"; }
 case "${1:-up}" in
   # Each build leaves the previous image behind (~2 GB, untagged); 21 Dec they filled the disk and
   # stopped Postgres. After a build, remove ours (the image whose command starts apps/web), and

@@ -58,3 +58,4 @@ apps/web/public/vad/ort*
 .claude_session
 opencode
 rag_agent_transcript.txt
+compose.local.yml

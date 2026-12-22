@@ -1,5 +1,8 @@
 # Moving the demo to a new server
 
+Done once, on 22 Dec 2026: from `pastasmp` to `eape` (78.18.47.127). The old server's stack is down,
+with its volumes kept as a fallback; the steps below are what was followed.
+
 Everything needed to build and run the site is in git: `Dockerfile`, `compose.prod.yml`,
 `scripts/demo-deploy.sh`, `scripts/ops/` (nightly backup and monitor) and `.env.production.example`.
 What is **not** in git, and has to be carried over by hand:
@@ -27,7 +30,10 @@ database are encrypted with it; a new key means reconnecting every integration.
   proxy (Caddy, Traefik, plain nginx), point it at the `web` container's port 3000 and remove the
   `rproxy` network from `compose.prod.yml`.
 - The domain's DNS (`khkewhglkw.site` and `www.`) pointed at the new server. Switch it last.
-- About 3 GB of disk for the images; the data itself is under 20 MB.
+- At least 20 GB free where Docker keeps images, for builds and their cache; the data itself is
+  under 20 MB. **Docker 29+ keeps images in containerd** (`/var/lib/containerd` by default), not in
+  Docker's own data-root: if `/var` is a small partition, move containerd's `root` too, or the first
+  build fails with "no space left on device" (22 Dec 2026, on a 5 GB `/var`).
 
 Nothing else on the old server belongs to this project: `landing` (playfernwick.com), the
 minecraft/wiki/docs/changelogs containers and `/srv/rproxy` are other people's.

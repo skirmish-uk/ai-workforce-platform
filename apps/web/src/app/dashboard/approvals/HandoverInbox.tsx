@@ -134,7 +134,7 @@ function HandoverCard({ handover: h, onChanged }: { handover: Handover; onChange
           <label className="block text-sm">
             <span className="text-neutral-700 dark:text-neutral-300">What did you do? (optional, kept with the handover)</span>
             <textarea id={`handover-note-${h.id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={4000}
-              className="mt-1 w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm" placeholder="e.g. Called Sam back and sent the revised clause" />
+              className="mt-1 w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm" placeholder="e.g. Rang George and booked him in for 2pm today" />
           </label>
           <Button onClick={() => act('resolve')} isLoading={busy} size="sm">
             <CheckCircle2 className="w-4 h-4 mr-2" />Mark as handled
@@ -157,7 +157,14 @@ function HandoverCard({ handover: h, onChanged }: { handover: Handover; onChange
 }
 
 /** A call's hand-over carries the call as the agent saw it ("You: …"): show the agent's name there instead. */
-function callTranscript(task: string, agentName: string | null): string {
+function callTranscript(rawTask: string, agentName: string | null): string {
+  // Drop what was only meant for the agent: the standing "Do your part…" instruction, tool names
+  // and internal record ids (handoffs.ts writes them into every teammate's brief).
+  const task = rawTask
+    .replace(/\n*Do your part\. Hand on anything[^\n]*/g, '')
+    .replace(/\s*\(platform__[a-z_]+\)/g, '')
+    .replace(/\s*\(?\b(client|patient|record|invoice) ?id:? ?c[a-z0-9]{20,}\)?/gi, '')
+    .trim()
   if (!/^The call so far/.test(task)) return task
   const name = (agentName ?? 'Agent').split(/\s+[-–]\s+/)[0]
   return task.replace(/^The call so far, most recent last:/, 'The call:').replace(/^You:/gm, `${name}:`)

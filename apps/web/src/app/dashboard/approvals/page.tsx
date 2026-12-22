@@ -102,6 +102,7 @@ function Material({ material }: { material: unknown }) {
       </div>
     )
   }
+  if ('startTime' in m && ('summary' in m || 'title' in m)) return <EventPreview m={m} />
   if ('riskIncreases' in m) {
     const risks = Array.isArray(m.riskIncreases) ? (m.riskIncreases as string[]) : []
     return (
@@ -119,6 +120,41 @@ function Material({ material }: { material: unknown }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** A booking as the owner would read it: when, how long, who, and the note, not the raw fields. */
+function EventPreview({ m }: { m: Record<string, unknown> }) {
+  const timeZone = typeof m.timeZone === 'string' ? m.timeZone : undefined
+  const start = new Date(String(m.startTime))
+  const end = m.endTime ? new Date(String(m.endTime)) : null
+  const valid = !Number.isNaN(start.getTime())
+  let when = String(m.startTime)
+  if (valid) {
+    try {
+      when = start.toLocaleString('en-AU', { timeZone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+    } catch {
+      when = start.toLocaleString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+    }
+  }
+  const minutes = valid && end && !Number.isNaN(end.getTime()) ? Math.round((end.getTime() - start.getTime()) / 60_000) : null
+  const people = (Array.isArray(m.attendees) ? m.attendees : [])
+    .map((a) => (typeof a === 'string' ? a : a && typeof a === 'object' ? ((a as { displayName?: string; email?: string }).displayName ?? (a as { email?: string }).email) : null))
+    .filter((x): x is string => !!x)
+  const note = typeof m.description === 'string'
+    ? m.description.replace(/\s*\(?\b(client|patient|record) ?id:? ?c[a-z0-9]{20,}\)?/gi, '').trim()
+    : ''
+  return (
+    <div className="rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden">
+      <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 px-4 py-3 text-sm bg-neutral-50 dark:bg-neutral-800/50 border-b border-neutral-200 dark:border-neutral-700">
+        <dt className="text-neutral-500">What</dt>
+        <dd className="font-medium text-neutral-900 dark:text-neutral-100 break-words">{String(m.summary ?? m.title)}</dd>
+        <dt className="text-neutral-500">When</dt>
+        <dd className="text-neutral-900 dark:text-neutral-100">{when}{minutes ? ` · ${minutes} min` : ''}</dd>
+        {people.length > 0 && (<><dt className="text-neutral-500">Invites</dt><dd className="text-neutral-900 dark:text-neutral-100 break-words">{people.join(', ')}</dd></>)}
+      </dl>
+      {note && <p className="px-4 py-3 whitespace-pre-wrap text-sm text-neutral-800 dark:text-neutral-200 max-h-60 overflow-auto">{note}</p>}
+    </div>
   )
 }
 

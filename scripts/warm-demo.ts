@@ -85,18 +85,33 @@ async function main(): Promise<void> {
 
   // A person has already been through the routine ones (notes, new patient records, all but one
   // reminder per agent), so "Waiting for you" shows one of each kind to approve live, and Done isn't empty.
-  const pending = await prisma.approval.findMany({ where: { tenantId: tenant.id, status: 'PENDING' }, orderBy: { createdAt: 'desc' }, select: { id: true, agentId: true, action: true } })
+  const pending = await prisma.approval.findMany({ where: { tenantId: tenant.id, status: 'PENDING' }, orderBy: { createdAt: 'desc' }, select: { id: true, agentId: true, action: true, input: true } })
   const keptEmail = new Set<string>()
+  const bookings = new Set<string>()
+  let duplicates = 0
   let approved = 0
   for (const a of pending) {
     const routine = a.action.startsWith('practice-records__')
     const extraEmail = a.action.endsWith('__send_email') && keptEmail.has(a.agentId ?? '')
     if (a.action.endsWith('__send_email')) keptEmail.add(a.agentId ?? '')
+    // Two teammates can each ask Riley to book the same person (the inbox and the new-patient case):
+    // keep the newest booking per person and day, and expire the copy rather than show it twice.
+    if (a.action.endsWith('__create_event')) {
+      const args = ((a.input as { arguments?: { startTime?: string; attendees?: Array<{ email?: string } | string> } } | null)?.arguments) ?? {}
+      const who = (args.attendees ?? []).map((x) => (typeof x === 'string' ? x : x.email ?? '')).sort().join(',')
+      const key = `${who}|${(args.startTime ?? '').slice(0, 10)}`
+      if (who && bookings.has(key)) {
+        await prisma.approval.update({ where: { id: a.id }, data: { status: 'EXPIRED' } })
+        duplicates++
+        continue
+      }
+      bookings.add(key)
+    }
     if (!routine && !extraEmail) continue
     const result = await decideApproval({ approvalId: a.id, decision: 'approve', actor: { id: admin.id, role: admin.role, tenantId: admin.tenantId } })
     if (result.status === 'APPROVED') { await enqueueApprovalExecution({ approvalId: a.id }); approved++ }
   }
-  console.log(`Approved ${approved} routine item(s) as ${admin.email}.`)
+  console.log(`Approved ${approved} routine item(s) as ${admin.email}${duplicates ? `; expired ${duplicates} duplicate booking(s)` : ''}.`)
   const waiting = await prisma.approval.count({ where: { tenantId: tenant.id, status: 'PENDING' } })
   console.log(`\n${started.length} cases, ${tasks.length} tasks: ${JSON.stringify(byStatus)}. ${waiting} waiting for approval.`)
   if (byStatus.QUEUED || byStatus.RUNNING) console.log('Some tasks are still going: is the worker running? They finish on their own.')

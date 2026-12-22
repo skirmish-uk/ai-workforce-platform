@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, Lightbulb, Phone, Sparkles, UserRound, Workflow, XCircle } from 'lucide-react'
@@ -273,6 +273,9 @@ function greeting(): string {
  */
 function SimpleHome({ name, data }: { name?: string; data: Impact | null }) {
   const decide = data ? data.waiting.approvals + data.waiting.handovers : 0
+  // The server renders in UTC; the greeting goes by the viewer's own clock, so set it after hydration.
+  const [hello, setHello] = useState('Hello')
+  useEffect(() => setHello(greeting()), [])
   const { data: team } = useCached<{ data?: Array<{ id: string; name: string; role: string; status: string; config?: { voice?: { enabled?: boolean } } }> }>(TEAM_URL)
   const reception = team?.data?.find((a) => a.status !== 'ARCHIVED' && a.config?.voice?.enabled && /recept|front desk/i.test(`${a.name} ${a.role}`))
   const { data: upcoming, loading: loadingUpcoming } = useCached<{ data: Array<{ id: string; startsAt: string; kind: string; staffName: string | null; client: { id: string; firstName: string; lastName: string } }> }>('/api/appointments?day=upcoming', { refreshMs: 60_000 })
@@ -283,7 +286,7 @@ function SimpleHome({ name, data }: { name?: string; data: Impact | null }) {
     <div className="space-y-8 max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-neutral-50">{greeting()}{name ? `, ${name}` : ''}</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-neutral-50">{hello}{name ? `, ${name}` : ''}</h1>
           <p className="text-lg text-neutral-600 dark:text-neutral-400 mt-2">Here&apos;s your day.</p>
         </div>
         {reception && (
